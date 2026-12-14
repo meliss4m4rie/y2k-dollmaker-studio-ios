@@ -1,1 +1,2763 @@
-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Make-Your-Own Dollmaker</title>
+  <style>
+    :root {
+      --bg-outer: #2d2d2d; --bg-header: #9e1b80; --bg-panel: #a62b8d; --bg-tray: #891c73;
+      --bg-plum: #73165e; --bg-plum-hover: #8a1b71; --bg-charcoal: #2e2e2e; --bg-charcoal-hover: #3f3f3f;
+      --border-dark: #160712; --border-pink: #ff48c4; --tab-active: #ff8ce2;
+      --scroll-track: #e872d0; --scroll-thumb: #ffb3ef; --text: #ffffff; --muted: #ffd6f5; --danger: #ff5c8a;
+    }
+    *, *::before, *::after { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    input, textarea, select { user-select: text; }
+    .offscreen-file { position: fixed; left: -9999px; top: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+    ::-webkit-scrollbar { width: 14px; height: 14px; }
+    ::-webkit-scrollbar-track { background: var(--scroll-track); border-left: 1px solid var(--border-dark); border-top: 1px solid var(--border-dark); }
+    ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border: 2px solid var(--border-pink); border-radius: 7px; }
+    ::-webkit-scrollbar-thumb:hover { background: #ffd9f7; }
+
+    html, body { width: 100%; height: 100vh; min-height: 100dvh; margin: 0; padding: 0; overflow: hidden; }
+    body { background: var(--bg-outer); color: var(--text); font-family: "Verdana", "Tahoma", sans-serif; font-size: 13px; display: flex; flex-direction: column; }
+
+    header {
+      flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 8px 16px; background: var(--bg-header); border-bottom: 2px solid var(--border-pink);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+    .title-area { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: 16px; letter-spacing: 0.8px; color: var(--text); text-transform: uppercase; text-shadow: 1px 1px 0 var(--border-dark); }
+
+    .mode-switch { display: inline-flex; gap: 4px; background: var(--bg-plum); padding: 3px; border: 2px solid var(--border-dark); border-radius: 5px; }
+    .mode-switch button { background: transparent; border: 1px solid transparent; box-shadow: none; padding: 5px 12px; font-size: 12px; }
+    .mode-switch button.active { background: var(--tab-active); border-color: var(--border-pink); text-shadow: 0 1px 2px rgba(90, 0, 65, 0.8); }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    label.control-pill, .control-pill {
+      display: inline-flex; align-items: center; gap: 6px; background: var(--bg-charcoal);
+      border: 1px solid var(--border-dark); box-shadow: inset 0 0 0 1px rgba(255, 72, 196, 0.25);
+      padding: 4px 9px; border-radius: 3px; cursor: pointer; color: var(--text); font-size: 12px;
+    }
+    input[type="color"] { border: 1px solid var(--border-dark); background: none; width: 24px; height: 20px; padding: 0; cursor: pointer; }
+    input[type="number"], input[type="text"], select {
+      background: #1d1d1d; color: var(--text); border: 1px solid var(--border-pink);
+      border-radius: 3px; padding: 4px 6px; font-size: 12px; font-family: inherit;
+    }
+    input[type="number"] { width: 54px; padding: 2px 4px; }
+
+    button {
+      background: var(--bg-charcoal); color: var(--text); border: 1px solid var(--border-dark);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); padding: 6px 12px; border-radius: 3px;
+      font-family: inherit; font-size: 12px; font-weight: bold; cursor: pointer;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+    button:hover:not(:disabled) { background: var(--bg-charcoal-hover); border-color: var(--border-pink); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.download-btn { background: var(--bg-charcoal); border: 2px solid var(--border-pink); font-size: 12px; padding: 7px 14px; }
+    button.download-btn:hover:not(:disabled) { background: var(--bg-plum); }
+    button.danger-btn { background: #421428; border: 1px solid var(--border-dark); }
+    button.danger-btn:hover:not(:disabled) { background: #611c3a; border-color: var(--danger); }
+    button.multi-on { background: var(--tab-active) !important; border-color: var(--border-pink) !important; text-shadow: 0 1px 2px rgba(90, 0, 65, 0.8); }
+    .hidden { display: none !important; }
+
+    .dragging { opacity: 0.35; }
+    .drop-before { box-shadow: -4px 0 0 0 #ffffff, 0 0 8px rgba(255, 255, 255, 0.85) !important; }
+    .drop-after  { box-shadow:  4px 0 0 0 #ffffff, 0 0 8px rgba(255, 255, 255, 0.85) !important; }
+    .drop-target-tab { outline: 2px solid #00ff88 !important; background: #9c2785 !important; }
+
+    /* Dollmaker Workspace */
+    .workspace {
+      flex: 1 1 0; display: grid; grid-template-columns: minmax(320px, auto) 1fr;
+      grid-template-rows: minmax(0, 1fr); gap: 14px; padding: 14px; min-height: 0; overflow: hidden;
+    }
+    .stage-column { display: flex; flex-direction: column; gap: 10px; align-items: center; height: 100%; min-width: 0; min-height: 0; overflow-y: auto; padding-right: 2px; }
+    .build-zoom-bar {
+      width: 100%; max-width: 480px; display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+      background: var(--bg-panel); border: 2px solid var(--border-dark); border-radius: 6px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); flex-shrink: 0;
+    }
+    .build-zoom-bar span { font-size: 12px; font-weight: bold; text-shadow: 1px 1px 0 var(--border-dark); white-space: nowrap; }
+    .build-zoom-bar button { padding: 5px 10px; font-size: 12px; background: var(--bg-plum); border: 1px solid var(--border-dark); }
+    .build-zoom-bar button.zoom-reset { min-width: 52px; background: var(--bg-charcoal); }
+    .build-zoom-bar input[type="range"] { flex: 1; min-width: 70px; accent-color: var(--tab-active); cursor: pointer; }
+
+    .canvas-wrapper {
+      position: relative; display: flex; border: 3px solid var(--border-pink); border-radius: 4px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55); overflow: auto; touch-action: pan-x pan-y;
+      width: 456px; height: 606px; max-width: 100%; max-height: 58vh; background-color: #202020; flex-shrink: 0;
+    }
+    .canvas-sizer {
+      position: relative; flex-shrink: 0; margin: auto; width: 450px; height: 600px; background-color: #ffffff;
+      background-image:
+        linear-gradient(45deg, #dcdcdc 25%, transparent 25%), linear-gradient(-45deg, #dcdcdc 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #dcdcdc 75%), linear-gradient(-45deg, transparent 75%, #dcdcdc 75%);
+      background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+    #dollCanvas { position: absolute; top: 0; left: 0; width: 450px; height: 600px; transform-origin: 0 0; background-color: transparent; overflow: hidden; }
+    #dollCanvas.pixelated img { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+    .placed-item { position: absolute; cursor: grab; transform-origin: center center; touch-action: none; }
+    .placed-item:active { cursor: grabbing; }
+    .placed-item.selected { outline: 2px dashed var(--border-pink); outline-offset: 2px; }
+    .placed-item.selected.multi-selected { outline-color: #00ff88; }
+    .placed-item img { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+    .resize-handle {
+      position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px;
+      background: var(--tab-active); border: 2px solid var(--border-dark); border-radius: 2px; cursor: nwse-resize; display: none;
+    }
+    .rotate-handle {
+      position: absolute; left: 50%; top: -24px; transform: translateX(-50%); width: 16px; height: 16px;
+      background: #00ff88; border: 2px solid var(--border-dark); border-radius: 50%; cursor: grab; display: none;
+    }
+    .rotate-handle::after {
+      content: ""; position: absolute; left: 50%; top: 14px; width: 2px; height: 8px;
+      background: var(--border-pink); transform: translateX(-50%); pointer-events: none;
+    }
+    @media (pointer: coarse) {
+      .resize-handle { right: -12px; bottom: -12px; width: 24px; height: 24px; }
+      .rotate-handle { top: -30px; width: 22px; height: 22px; }
+      .rotate-handle::after { top: 20px; }
+    }
+    .placed-item.selected .resize-handle,
+    .placed-item.selected .rotate-handle { display: block; }
+    .placed-item.selected.multi-selected .resize-handle,
+    .placed-item.selected.multi-selected .rotate-handle { display: none; }
+
+    .stage-box {
+      width: 100%; max-width: 480px; background: var(--bg-panel); border: 2px solid var(--border-dark);
+      border-radius: 6px; padding: 10px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      display: flex; flex-direction: column; gap: 7px; flex-shrink: 0;
+    }
+    .stage-history-row { display: flex; gap: 6px; width: 100%; }
+    .stage-history-row button { flex: 1; padding: 7px 10px; background: var(--bg-plum); }
+    .stage-box > button { width: 100%; padding: 8px 10px; }
+
+    .selected-bar {
+      display: none; flex-wrap: wrap; gap: 5px; padding: 8px; background: #5c104b;
+      border: 2px solid var(--border-dark); border-radius: 5px; align-items: center;
+    }
+    .selected-bar.open { display: flex; }
+    .selected-bar-label { width: 100%; font-size: 11px; font-weight: bold; color: var(--muted); }
+    .selected-bar button { flex: 1 1 auto; padding: 6px 8px; font-size: 11px; background: var(--bg-plum); }
+    .selected-bar button.danger-btn { background: #421428; }
+    .selected-rotate-row { width: 100%; display: flex; align-items: center; gap: 6px; font-size: 11px; padding-top: 2px; }
+    .selected-rotate-row input[type="range"] { flex: 1; accent-color: var(--tab-active); cursor: pointer; }
+    .stage-hint { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.4; padding-top: 2px; }
+
+    /* Wardrobe Panel */
+    .wardrobe-panel {
+      display: flex; flex-direction: column; background: var(--bg-panel); border: 2px solid var(--border-dark);
+      border-radius: 8px; overflow: hidden; height: 100%; min-height: 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+    .tabs {
+      flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 10px 12px;
+      background: var(--bg-panel); border-bottom: 2px solid var(--border-dark); list-style: none; margin: 0;
+    }
+    .main-tab-chip {
+      display: inline-flex; align-items: center; background: var(--bg-plum);
+      border: 2px solid var(--border-dark); border-radius: 4px; overflow: hidden;
+    }
+    .main-tab-chip.active { background: var(--tab-active); border-color: var(--border-pink); }
+    .main-tab-chip button.main-tab-btn {
+      background: transparent; border: none; box-shadow: none; color: var(--text);
+      padding: 6px 9px; font-size: 12px; cursor: grab;
+    }
+    .main-tab-chip[draggable="true"] button.main-tab-btn { cursor: grab; }
+    .main-tab-chip.active button.main-tab-btn { text-shadow: 0 1px 2px rgba(90, 0, 65, 0.8); }
+    .main-tab-chip button.main-tab-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .main-tab-chip button.main-tab-icon {
+      background: rgba(22, 7, 18, 0.35); border: none; border-left: 1px solid var(--border-dark);
+      box-shadow: none; padding: 6px 5px; font-size: 10px; color: #ffd1e6; line-height: 1;
+    }
+    .main-tab-chip button.main-tab-icon:hover { background: #611c3a; color: #ffffff; }
+    .add-main-tab-btn { padding: 6px 10px; font-size: 12px; background: var(--bg-charcoal); border: 1px dashed var(--tab-active); border-radius: 4px; }
+
+    .subtabs-bar { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 6px 12px; background: #871c71; border-bottom: 2px solid var(--border-dark); }
+    .subtabs-label { font-size: 11px; font-weight: bold; color: var(--muted); margin-right: 2px; text-shadow: 1px 1px 0 var(--border-dark); }
+    .subtab-chip { display: inline-flex; align-items: center; background: var(--bg-plum); border: 1px solid var(--border-dark); border-radius: 4px; overflow: hidden; }
+    .subtab-chip.active { background: var(--tab-active); border-color: var(--border-pink); }
+    .subtab-chip button.subtab-btn { background: transparent; border: none; box-shadow: none; padding: 4px 9px; font-size: 11px; color: var(--text); }
+    .subtab-chip[draggable="true"] button.subtab-btn { cursor: grab; }
+    .subtab-chip.active button.subtab-btn { text-shadow: 0 1px 2px rgba(90, 0, 65, 0.8); }
+    .subtab-chip button.subtab-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .subtab-chip button.subtab-icon { background: rgba(22, 7, 18, 0.35); border: none; border-left: 1px solid var(--border-dark); box-shadow: none; padding: 4px 6px; font-size: 10px; color: #ffd1e6; }
+    .subtab-chip button.subtab-icon:hover { background: #611c3a; color: #ffffff; }
+    .add-subtab-btn { padding: 4px 9px; font-size: 11px; background: var(--bg-charcoal); border: 1px dashed var(--tab-active); }
+
+    .tray-toolbar {
+      flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 7px 12px; background: var(--bg-plum); border-bottom: 2px solid var(--border-dark);
+    }
+    .tray-toolbar button { background: var(--bg-charcoal); padding: 6px 10px; }
+    .tray-toolbar button.danger-btn { background: #421428; }
+    .tray-hint { color: var(--text); font-size: 12px; }
+
+    .tray-bulk-bar {
+      flex-shrink: 0; display: none; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 6px 12px; background: #470c3a; border-bottom: 2px solid var(--border-dark);
+    }
+    .tray-bulk-bar.open { display: flex; }
+    .tray-bulk-bar span { font-size: 12px; font-weight: bold; color: #00ff88; margin-right: 4px; }
+    .tray-bulk-bar button { padding: 4px 9px; font-size: 11px; background: var(--bg-plum); }
+    .tray-bulk-bar button.danger-btn { background: #421428; }
+
+    .wardrobes-bar { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 12px; background: #5c104b; border-bottom: 2px solid var(--border-dark); }
+    .wardrobes-label { font-weight: bold; font-size: 12px; color: var(--muted); margin-right: 4px; text-shadow: 1px 1px 0 var(--border-dark); }
+    .wardrobes-empty { font-size: 11px; color: var(--muted); opacity: 0.9; }
+    .wardrobe-chip { display: inline-flex; align-items: center; background: var(--bg-plum); border: 2px solid var(--border-dark); border-radius: 4px; overflow: hidden; }
+    .wardrobe-chip.active { background: var(--tab-active); border-color: var(--border-pink); }
+    .wardrobe-chip button.chip-load { background: transparent; border: none; box-shadow: none; padding: 4px 9px; font-size: 12px; color: var(--text); }
+    .wardrobe-chip.active button.chip-load { text-shadow: 0 1px 2px rgba(90, 0, 65, 0.8); }
+    .wardrobe-chip button.chip-load:hover { background: rgba(255, 255, 255, 0.14); }
+    .wardrobe-chip button.chip-del { background: rgba(22, 7, 18, 0.35); border: none; border-left: 1px solid var(--border-dark); box-shadow: none; padding: 4px 7px; font-size: 11px; color: #ffd1e6; }
+
+    .tray-scroll-btn {
+      flex-shrink: 0; width: calc(100% - 20px); margin: 7px 10px 0 10px; padding: 6px 10px;
+      background: var(--bg-plum); border: 2px solid var(--border-dark); border-radius: 5px;
+      font-size: 12px; letter-spacing: 1px; text-align: center; color: var(--text); touch-action: manipulation;
+    }
+    .tray-scroll-btn.bottom { margin: 0 10px 7px 10px; }
+    .tray-scroll-btn:hover { background: var(--bg-plum-hover); border-color: var(--border-pink); }
+    .tray-scroll-btn:active { background: var(--tab-active); }
+
+    .tray-dropzone {
+      flex: 1 1 0; min-height: 0; margin: 6px 10px; padding: 12px; background: var(--bg-tray);
+      border: 2px solid var(--border-dark); border-radius: 6px; box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45);
+      overflow-y: scroll !important; overflow-x: hidden; scrollbar-gutter: stable;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      grid-auto-rows: max-content; gap: 10px; align-content: start; transition: background 0.15s ease, outline 0.15s ease;
+    }
+    .tray-dropzone.drag-over { background: #751561; outline: 3px dashed var(--tab-active); outline-offset: -8px; }
+    .empty-msg { grid-column: 1 / -1; text-align: center; padding: 36px 16px; color: var(--text); background: rgba(22, 7, 18, 0.22); border: 2px dashed var(--tab-active); border-radius: 6px; line-height: 1.6; }
+
+    .tray-item {
+      position: relative; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(22, 7, 18, 0.65);
+      border-radius: 5px; padding: 6px; height: 100px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; content-visibility: auto; contain-intrinsic-size: 96px 100px;
+      transition: border-color 0.12s ease, transform 0.1s ease, background 0.12s ease;
+    }
+    .tray-item:hover { border-color: var(--tab-active); transform: translateY(-1px); background: rgba(255, 140, 226, 0.22); }
+    .tray-item.tray-selected { border: 2px solid #00ff88; background: rgba(0, 255, 136, 0.2); box-shadow: 0 0 8px rgba(0, 255, 136, 0.5); }
+    .tray-item.tray-selected::after {
+      content: "✓"; position: absolute; left: 4px; bottom: 3px; background: #00ff88; color: #160712;
+      font-weight: bold; font-size: 11px; line-height: 15px; width: 15px; height: 15px;
+      border-radius: 3px; text-align: center; pointer-events: none;
+    }
+    .tray-item img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
+    .tray-item .move-part, .tray-item .delete-part {
+      position: absolute; top: 2px; width: 20px; height: 20px; padding: 0; line-height: 18px;
+      text-align: center; font-size: 11px; border-radius: 3px; display: none;
+    }
+    .tray-item .move-part { left: 2px; background: #4e1542; border: 1px solid var(--tab-active); }
+    .tray-item .delete-part { right: 2px; background: #3a0d22; border: 1px solid var(--border-pink); }
+    .tray-item:hover .move-part, .tray-item:hover .delete-part { display: block; }
+    @media (pointer: coarse) { .tray-item .move-part, .tray-item .delete-part { display: block; opacity: 0.85; } }
+
+    @media (max-width: 900px) {
+      html, body { height: auto; min-height: 100dvh; overflow-y: auto; overflow-x: hidden; }
+      header { padding: 8px 10px; gap: 6px; }
+      .workspace { grid-template-columns: 1fr; grid-template-rows: auto auto; gap: 10px; padding: 10px; overflow: visible; flex: none; }
+      .stage-column { height: auto; overflow-y: visible; padding-right: 0; }
+      .canvas-wrapper { width: 100%; max-width: 456px; height: auto; aspect-ratio: 3 / 4; max-height: 62dvh; }
+      .wardrobe-panel { height: auto; min-height: 460px; overflow: visible; }
+      .tray-dropzone { min-height: 260px; max-height: 55dvh; }
+    }
+
+    /* MINI PAINT.NET STUDIO */
+    .paint-workspace { flex: 1 1 0; display: grid; grid-template-columns: 230px 1fr 245px; grid-template-rows: minmax(0, 1fr); gap: 12px; padding: 12px; min-height: 0; overflow: hidden; }
+    .paint-panel { background: var(--bg-panel); border: 2px solid var(--border-dark); border-radius: 6px; padding: 10px; box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; gap: 7px; min-height: 0; overflow-y: auto; }
+    .paint-section-title { font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); border-bottom: 1px solid var(--border-dark); padding-bottom: 4px; margin-top: 2px; }
+    .paint-tools-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .paint-tools-grid button { padding: 6px 6px; font-size: 11px; background: var(--bg-plum); text-align: left; }
+    .paint-tools-grid button.active { background: var(--tab-active); border-color: var(--border-pink); text-shadow: 0 1px 2px rgba(90, 0, 65, 0.8); }
+    .paint-color-pair { display: flex; align-items: center; gap: 8px; background: #5c104b; padding: 8px; border-radius: 5px; border: 1px solid var(--border-dark); }
+    .paint-color-pair input[type="color"] { width: 34px; height: 30px; }
+    .paint-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+    .paint-swatch { height: 18px; border: 1px solid var(--border-dark); border-radius: 2px; cursor: pointer; }
+    .paint-swatch:hover { outline: 2px solid #ffffff; }
+    .paint-center { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+    .paint-topbar { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 8px 10px; background: var(--bg-panel); border: 2px solid var(--border-dark); border-radius: 6px; }
+    .paint-topbar button { padding: 5px 8px; font-size: 11px; background: var(--bg-plum); }
+    .paint-topbar button.sel-action { background: #3b2a5e; border-color: #9ecbff; }
+    .paint-topbar button.sel-action:disabled { opacity: 0.45; cursor: not-allowed; }
+    .paint-canvas-viewport { flex: 1 1 0; min-height: 0; display: flex; overflow: auto; background: #1a1a1a; border: 3px solid var(--border-pink); border-radius: 6px; padding: 16px; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6); }
+    .paint-canvas-stage {
+      position: relative; margin: auto; flex-shrink: 0; border: 1px solid #000000; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7); background-color: #ffffff;
+      background-image:
+        linear-gradient(45deg, #d8d8d8 25%, transparent 25%), linear-gradient(-45deg, #d8d8d8 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #d8d8d8 75%), linear-gradient(-45deg, transparent 75%, #d8d8d8 75%);
+      background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    #paintDisplayCanvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; cursor: crosshair; }
+    #paintGridOverlay { position: absolute; inset: 0; pointer-events: none; display: none; }
+    #paintRectMarquee { position: absolute; display: none; pointer-events: none; border: 1px dashed #ffffff; outline: 1px dashed #000000; background: rgba(77, 166, 255, 0.25); }
+    #paintMoveBox {
+      position: absolute; display: none; pointer-events: none;
+      border: 2px dashed #00ff88; outline: 1px solid #160712; background: rgba(0, 255, 136, 0.08);
+    }
+    #paintMoveResizeHandle {
+      position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; pointer-events: auto;
+      background: var(--tab-active); border: 2px solid var(--border-dark); border-radius: 2px; cursor: nwse-resize;
+    }
+    @media (pointer: coarse) { #paintMoveResizeHandle { right: -12px; bottom: -12px; width: 24px; height: 24px; } }
+    .paint-statusbar { flex-shrink: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 5px 10px; background: var(--bg-charcoal); border: 1px solid var(--border-dark); border-radius: 4px; font-size: 11px; color: var(--muted); }
+    .layers-list { display: flex; flex-direction: column; gap: 5px; max-height: 170px; overflow-y: auto; }
+    .layer-row { display: flex; align-items: center; gap: 5px; padding: 5px 6px; background: var(--bg-plum); border: 1px solid var(--border-dark); border-radius: 4px; cursor: pointer; }
+    .layer-row.active { background: var(--tab-active); border-color: var(--border-pink); }
+    .layer-row .layer-name { flex: 1; font-size: 11px; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .layer-row button { padding: 2px 6px; font-size: 11px; background: var(--bg-charcoal); }
+    .paint-recolor-box { display: flex; flex-direction: column; gap: 4px; padding: 7px; background: #5c104b; border: 1px solid var(--border-dark); border-radius: 5px; font-size: 11px; }
+    .paint-recolor-row { display: flex; align-items: center; gap: 5px; }
+    .paint-recolor-row span:first-child { width: 38px; color: var(--muted); }
+    .paint-recolor-row input[type="range"] { flex: 1; min-width: 60px; accent-color: var(--tab-active); }
+    .paint-recolor-row span:last-child { width: 36px; text-align: right; }
+    .paint-export-box { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #5c104b; border: 1px solid var(--border-dark); border-radius: 5px; }
+    @media (max-width: 1050px) { .paint-workspace { grid-template-columns: 1fr; grid-template-rows: auto; overflow-y: auto; flex: none; height: auto; } .paint-canvas-viewport { min-height: 320px; } }
+
+    /* Context Menus & Modals */
+    #contextMenu, #trayContextMenu { position: fixed; z-index: 9999; min-width: 175px; background: var(--bg-charcoal); border: 2px solid var(--border-pink); border-radius: 4px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7); padding: 4px 0; display: none; }
+    #contextMenu button, #trayContextMenu button { display: block; width: 100%; text-align: left; background: transparent; border: none; border-radius: 0; box-shadow: none; padding: 8px 14px; font-weight: normal; font-size: 12px; }
+    #contextMenu button:hover:not(:disabled), #trayContextMenu button:hover:not(:disabled) { background: var(--bg-plum); color: #fff; }
+    #contextMenu hr, #trayContextMenu hr { border: none; border-top: 1px solid #59224d; margin: 4px 0; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); display: none; align-items: center; justify-content: center; z-index: 10000; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: var(--bg-panel); border: 2px solid var(--border-pink); border-radius: 6px; padding: 18px 22px; min-width: 290px; max-width: 92vw; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8); text-align: center; }
+    .modal h2 { margin: 0 0 14px 0; font-size: 16px; color: var(--text); text-shadow: 1px 1px 0 var(--border-dark); }
+    .modal-buttons { display: flex; flex-direction: column; gap: 8px; }
+    .modal input[type="text"] { width: 100%; padding: 8px 9px; font-size: 13px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-area">
+      <h1>Make-Your-Own Dollmaker</h1>
+      <div class="mode-switch">
+        <button id="modeDollBtn" class="active">Dollmaker</button>
+        <button id="modePaintBtn">Paint Studio</button>
+      </div>
+    </div>
+
+    <div class="controls" id="dollmakerHeaderControls">
+      <label class="control-pill">Canvas Color: <input type="color" id="canvasColorPicker" value="#ffffff" /></label>
+      <label class="control-pill"><input type="checkbox" id="checkerboardToggle" checked /> Checkerboard</label>
+      <label class="control-pill">
+        Size: <input type="number" id="canvasWidthInput" value="450" min="150" max="1400" step="10" />
+        × <input type="number" id="canvasHeightInput" value="600" min="150" max="1400" step="10" />
+      </label>
+      <label class="control-pill"><input type="checkbox" id="pixelatedToggle" checked /> Crisp Pixels</label>
+    </div>
+  </header>
+
+  <!-- ==================== VIEW 1: DOLLMAKER ==================== -->
+  <main class="workspace" id="dollmakerView">
+    <section class="stage-column">
+      <div class="build-zoom-bar" title="Zoom Build Zone">
+        <span>Zoom:</span>
+        <button id="zoomOutBtn">−</button>
+        <input type="range" id="zoomSlider" min="25" max="400" step="5" value="100" />
+        <button id="zoomInBtn">+</button>
+        <button id="zoomResetBtn" class="zoom-reset">100%</button>
+      </div>
+
+      <div class="canvas-wrapper" id="canvasViewport">
+        <div class="canvas-sizer" id="canvasSizer">
+          <div id="dollCanvas" class="pixelated"></div>
+        </div>
+      </div>
+
+      <div class="stage-box">
+        <div class="selected-bar" id="selectedBar">
+          <span class="selected-bar-label" id="selectedBarLabel">Selected Item:</span>
+          <button data-sel="flipH">⇄ Flip H</button>
+          <button data-sel="flipV">⇅ Flip V</button>
+          <button data-sel="rotate90">↻ 90°</button>
+          <button data-sel="bringFront">⬆ Front</button>
+          <button data-sel="sendBack">⬇ Back</button>
+          <button data-sel="copy">Copy</button>
+          <button data-sel="favourite">★ Fav</button>
+          <button data-sel="editPaint" id="selectedPaintBtn">🎨 Paint</button>
+          <button data-sel="remove" class="danger-btn">Delete</button>
+          <div class="selected-rotate-row">
+            <span>Rotate:</span>
+            <input type="range" id="selectedRotateSlider" min="-180" max="180" step="1" value="0" />
+            <span id="selectedRotateVal" style="min-width:38px; text-align:right;">0°</span>
+            <button id="selectedRotateResetBtn" style="flex:0; padding:3px 7px;">0°</button>
+          </div>
+        </div>
+
+        <div class="stage-history-row">
+          <button id="dollUndoBtn" disabled title="Undo (Ctrl+Z)">↩ Undo</button>
+          <button id="dollRedoBtn" disabled title="Redo (Ctrl+Y)">↪ Redo</button>
+          <button id="multiSelectBtn" title="Tap canvas items to select multiple (or hold Ctrl / Shift + Click on PC)">☑ Multi: Off</button>
+        </div>
+
+        <button id="openDownloadBtn" class="download-btn">Save Doll</button>
+        <button id="clearCanvasBtn" class="danger-btn">Reset Canvas</button>
+        <div class="stage-hint">
+          Ctrl/Shift+Click (or toggle Multi) to move/delete multiple items. Right-click any tray asset to flip or organize it.
+        </div>
+      </div>
+    </section>
+
+    <section class="wardrobe-panel">
+      <div class="tabs" id="categoryTabs"></div>
+      <div class="subtabs-bar" id="subtabsBar"></div>
+
+      <div class="tray-toolbar">
+        <span class="tray-hint" id="trayHintText"></span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="traySelectModeBtn" title="Tap tray assets to select multiple (or hold Ctrl / Shift + Click on PC)">☑ Select Assets</button>
+          <button id="uploadFilesBtn">+ Add Images</button>
+          <button id="exportWardrobeBtn">Save Wardrobe</button>
+          <button id="importWardrobeBtn">Load File</button>
+          <button id="clearTabBtn" class="danger-btn">Clear Tab</button>
+          <button id="clearWardrobeBtn" class="danger-btn">Clear Wardrobe</button>
+          <input type="file" id="hiddenFileInput" accept="image/*" multiple class="offscreen-file" />
+          <input type="file" id="hiddenImportInput" accept=".json,application/json" class="offscreen-file" />
+        </div>
+      </div>
+
+      <div class="tray-bulk-bar" id="trayBulkBar">
+        <span id="trayBulkCount">0 selected</span>
+        <button id="trayBulkSelectAllBtn">Select All in Tab</button>
+        <button id="trayBulkFlipHBtn">⇄ Flip H</button>
+        <button id="trayBulkMoveBtn">📁 Move Selected</button>
+        <button id="trayBulkDeleteBtn" class="danger-btn">🗑 Delete Selected</button>
+        <button id="trayBulkClearBtn">Clear Selection</button>
+      </div>
+
+      <div class="wardrobes-bar" id="wardrobesBar"></div>
+
+      <button type="button" class="tray-scroll-btn top" id="trayScrollUpBtn">▲ SCROLL UP ▲</button>
+      <div class="tray-dropzone" id="trayDropzone"></div>
+      <button type="button" class="tray-scroll-btn bottom" id="trayScrollDownBtn">▼ SCROLL DOWN ▼</button>
+    </section>
+  </main>
+
+  <!-- ==================== VIEW 2: MINI PAINT.NET STUDIO ==================== -->
+  <section class="paint-workspace hidden" id="paintView">
+    <aside class="paint-panel">
+      <div class="paint-section-title">Tools</div>
+      <div class="paint-tools-grid" id="paintToolsGrid">
+        <button data-tool="rectSelect" title="Rectangle Select">▭ Select</button>
+        <button data-tool="lasso" title="Freehand Lasso Select">➰ Lasso</button>
+        <button data-tool="wand" title="Magic Wand Select (live Tolerance)">✨ Wand</button>
+        <button data-tool="move" title="Move / Resize Selected Pixels (or entire layer)">✥ Move</button>
+        <button data-tool="hand" title="Pan / Drag View (or hold Space + Drag)">✋ Hand</button>
+        <button data-tool="pencil" class="active">✏ Pencil</button>
+        <button data-tool="eraser">⌫ Eraser</button>
+        <button data-tool="bucket">🪣 Fill</button>
+        <button data-tool="picker">💉 Picker</button>
+        <button data-tool="line">╱ Line</button>
+        <button data-tool="rect">□ Rect</button>
+        <button data-tool="rectFill">■ Fill Rect</button>
+        <button data-tool="ellipse">○ Circle</button>
+        <button data-tool="ellipseFill">● Fill Cir</button>
+      </div>
+
+      <div class="paint-section-title">Brush, Wand &amp; Grid</div>
+      <label class="control-pill" style="justify-content:space-between;">Size: <span id="paintSizeLabel">2px</span></label>
+      <input type="range" id="paintSizeInput" min="1" max="32" value="2" style="accent-color:var(--tab-active);" />
+
+      <label class="control-pill" style="justify-content:space-between;">Opacity: <span id="paintBrushOpacityLabel">100%</span></label>
+      <input type="range" id="paintBrushOpacityInput" min="10" max="100" step="5" value="100" style="accent-color:var(--tab-active);" />
+
+      <label class="control-pill" style="justify-content:space-between;">Tolerance: <span id="paintTolLabel">10</span></label>
+      <input type="range" id="paintTolInput" min="0" max="100" value="10" style="accent-color:var(--tab-active);" />
+
+      <label class="control-pill"><input type="checkbox" id="paintGlobalMode" /> Global (All Pixels)</label>
+      <label class="control-pill"><input type="checkbox" id="paintSoftEdge" /> Soft Edge (Feather)</label>
+      <label class="control-pill"><input type="checkbox" id="paintMirrorX" /> Mirror X (Symmetry)</label>
+      <label class="control-pill"><input type="checkbox" id="paintGridToggle" checked /> Pixel Grid (400%+)</label>
+
+      <div class="paint-section-title">Colors</div>
+      <div class="paint-color-pair">
+        <div><div style="font-size:10px; color:var(--muted);">Primary</div><input type="color" id="paintPrimaryColor" value="#000000" /></div>
+        <div><div style="font-size:10px; color:var(--muted);">Secondary</div><input type="color" id="paintSecondaryColor" value="#ff48c4" /></div>
+        <button id="paintSwapColorsBtn" style="padding:4px 8px; margin-left:auto;">⇄</button>
+      </div>
+      <div class="paint-swatches" id="paintSwatches"></div>
+    </aside>
+
+    <div class="paint-center">
+      <div class="paint-topbar">
+        <button id="paintCopyBtn" title="Copy selection or layer (Ctrl+C)">📋 Copy</button>
+        <button id="paintPasteBtn" disabled title="Paste as movable selection (Ctrl+V)">📌 Paste</button>
+        <button id="paintInvSelBtn" title="Invert Selection (Ctrl+I)">⇄ Inv Sel</button>
+        <button id="paintDelSelBtn" class="sel-action" disabled>🗑 Del Sel</button>
+        <button id="paintCropSelBtn" class="sel-action" disabled>✂ Crop to Sel</button>
+        <button id="paintDeselectBtn" class="sel-action" disabled>✖ Deselect</button>
+        <button id="paintUndoBtn" title="Undo (Ctrl+Z)">↩ Undo</button>
+        <button id="paintRedoBtn" title="Redo (Ctrl+Y)">↪ Redo</button>
+        <button id="paintFlipHBtn">⇄ Flip H</button>
+        <button id="paintFlipVBtn">⇅ Flip V</button>
+        <button id="paintClearLayerBtn" class="danger-btn">Clear Layer</button>
+        <button id="paintImportImgBtn">+ Import</button>
+        <input type="file" id="paintImportFileInput" accept="image/*" class="offscreen-file" />
+
+        <div style="margin-left:auto; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+          <span style="font-size:11px;">Size:</span>
+          <input type="number" id="paintWidthInput" value="180" min="1" max="1200" style="width:52px;" />
+          × <input type="number" id="paintHeightInput" value="260" min="1" max="1200" style="width:52px;" />
+          <button id="paintResizeBtn" title="Expand or crop canvas centered without scaling artwork">Resize Canvas</button>
+          <button id="paintScaleBtn" title="Scale the artwork itself to these dimensions (crisp pixels)">Scale Art</button>
+
+          <span style="font-size:11px; margin-left:4px;">Zoom:</span>
+          <button id="paintZoomOutBtn">−</button>
+          <button id="paintZoomResetBtn" style="min-width:54px; background:var(--bg-charcoal);">200%</button>
+          <button id="paintZoomInBtn">+</button>
+        </div>
+      </div>
+
+      <div class="paint-canvas-viewport" id="paintViewport" title="Hold Ctrl + Mouse Wheel to zoom, Space + Drag to pan">
+        <div class="paint-canvas-stage" id="paintStage">
+          <canvas id="paintDisplayCanvas" width="180" height="260"></canvas>
+          <div id="paintGridOverlay"></div>
+          <div id="paintRectMarquee"></div>
+          <div id="paintMoveBox"><div id="paintMoveResizeHandle" title="Drag corner to resize (Shift locks aspect ratio)"></div></div>
+        </div>
+      </div>
+
+      <div class="paint-statusbar">
+        <span id="paintStatusSize">Canvas: 180 × 260</span>
+        <span id="paintStatusCursor">Cursor: 0, 0</span>
+        <span id="paintStatusSel">Selection: None</span>
+      </div>
+    </div>
+
+    <aside class="paint-panel">
+      <div class="paint-section-title">Layers (Paint.NET Style)</div>
+      <div style="display:flex; gap:4px; flex-wrap:wrap;">
+        <button id="layerAddBtn" style="flex:1;" title="New Layer">+ Layer</button>
+        <button id="layerDupBtn" title="Duplicate Active Layer">⧉ Dup</button>
+        <button id="layerUpBtn" title="Move Layer Up">▲</button>
+        <button id="layerDownBtn" title="Move Layer Down">▼</button>
+        <button id="layerMergeBtn" title="Merge Layer Down">⬇ Merge</button>
+        <button id="layerDelBtn" class="danger-btn" title="Delete Active Layer">✕</button>
+      </div>
+      <div class="layers-list" id="paintLayersList"></div>
+      <label class="control-pill" style="justify-content:space-between;">Layer Opacity: <span id="layerOpacityLabel">100%</span></label>
+      <input type="range" id="layerOpacityInput" min="0" max="100" value="100" style="accent-color:var(--tab-active);" />
+
+      <div class="paint-section-title">Recolor (Hue / Sat / Light)</div>
+      <div class="paint-recolor-box">
+        <div class="paint-recolor-row"><span>Hue</span><input type="range" id="recolorHueInput" min="-180" max="180" value="0" /><span id="recolorHueVal">0°</span></div>
+        <div class="paint-recolor-row"><span>Sat</span><input type="range" id="recolorSatInput" min="-100" max="100" value="0" /><span id="recolorSatVal">0%</span></div>
+        <div class="paint-recolor-row"><span>Light</span><input type="range" id="recolorLightInput" min="-100" max="100" value="0" /><span id="recolorLightVal">0%</span></div>
+        <div style="display:flex; gap:5px; margin-top:2px;">
+          <button id="recolorApplyBtn" style="flex:1; padding:4px 6px; font-size:11px;">Apply</button>
+          <button id="recolorResetBtn" style="flex:1; padding:4px 6px; font-size:11px;" class="danger-btn">Reset</button>
+        </div>
+      </div>
+
+      <div class="paint-section-title" style="margin-top:auto;">Send / Export</div>
+      <div class="paint-export-box">
+        <label style="font-size:11px; font-weight:bold;">Add to Dollmaker Category:</label>
+        <select id="paintTargetCategory"></select>
+        <label style="font-size:11px; font-weight:bold;">Sub-Tab:</label>
+        <select id="paintTargetSubtab"></select>
+        <label style="font-size:11px; display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="checkbox" id="paintAutoTrim" checked /> Auto-trim empty border
+        </label>
+        <button id="paintSendToTrayBtn" class="download-btn">Send to Dollmaker Tray</button>
+        <button id="paintSavePngBtn">Save PNG File</button>
+      </div>
+    </aside>
+  </section>
+
+  <!-- Canvas Context Menu -->
+  <div id="contextMenu">
+    <button data-action="flipH">Flip Horizontally</button>
+    <button data-action="flipV">Flip Vertically</button>
+    <button data-action="rotate90">Rotate 90°</button>
+    <button data-action="copy">Copy Item</button>
+    <hr />
+    <button data-action="bringFront">Bring to Front</button>
+    <button data-action="sendBack">Send to Back</button>
+    <hr />
+    <button data-action="favourite">Add to Favourites</button>
+    <button data-action="editPaint" id="ctxEditPaintBtn">Edit in Paint Studio</button>
+    <button data-action="remove" style="color:#ff8fb1;">Remove Item</button>
+  </div>
+
+  <!-- Wardrobe Tray Context Menu -->
+  <div id="trayContextMenu">
+    <button data-tray-action="flipH">Flip Horizontally</button>
+    <button data-tray-action="flipV">Flip Vertically</button>
+    <button data-tray-action="editPaint" id="trayCtxEditPaintBtn">Edit in Paint Studio</button>
+    <hr />
+    <button data-tray-action="organize">Organize / Move Tab</button>
+    <button data-tray-action="remove" style="color:#ff8fb1;">Delete Asset</button>
+  </div>
+
+  <!-- Modals -->
+  <div class="modal-backdrop" id="downloadModal">
+    <div class="modal">
+      <h2>Save Doll:</h2>
+      <div class="modal-buttons">
+        <button id="dlWithBgBtn">With Background</button>
+        <button id="dlTransparentBtn">Transparent</button>
+        <button id="dlCancelBtn" class="danger-btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="saveWardrobeModal">
+    <div class="modal">
+      <h2>Save Wardrobe:</h2>
+      <input type="text" id="saveWardrobeNameInput" placeholder="Enter wardrobe name (e.g. Goth Punk)" />
+      <div class="modal-buttons">
+        <button id="saveToBarBtn">Save to Wardrobes Bar</button>
+        <button id="saveToFileBtn">Export as .json File</button>
+        <button id="saveWardrobeCancelBtn" class="danger-btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="loadWardrobeModal">
+    <div class="modal">
+      <h2 id="loadWardrobeTitle">Load Wardrobe:</h2>
+      <div class="modal-buttons">
+        <button id="loadReplaceBtn">Replace Current Wardrobe</button>
+        <button id="loadMergeBtn">Merge Into Current Wardrobe</button>
+        <button id="loadCancelBtn" class="danger-btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="addTabModal">
+    <div class="modal">
+      <h2>New Main Tab:</h2>
+      <input type="text" id="addTabInput" placeholder="e.g. Wings, Tails, Makeup, Props" />
+      <div class="modal-buttons">
+        <button id="addTabCreateBtn">Create Tab</button>
+        <button id="addTabCancelBtn" class="danger-btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="renameTabModal">
+    <div class="modal">
+      <h2 id="renameTabTitle">Rename Tab:</h2>
+      <input type="text" id="renameTabInput" placeholder="Enter new tab name" />
+      <div class="modal-buttons">
+        <button id="renameTabSaveBtn">Save Name</button>
+        <button id="renameTabCancelBtn" class="danger-btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="addSubtabModal">
+    <div class="modal">
+      <h2 id="addSubtabTitle">New Sub-Tab:</h2>
+      <input type="text" id="addSubtabInput" placeholder="e.g. Corsets, Fem, Chibi, Tall" />
+      <div class="modal-buttons">
+        <button id="addSubtabCreateBtn">Create Sub-Tab</button>
+        <button id="addSubtabCancelBtn" class="danger-btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="renameSubtabModal">
+    <div class="modal">
+      <h2 id="renameSubtabTitle">Rename Sub-Tab:</h2>
+      <input type="text" id="renameSubtabInput" placeholder="Enter new sub-tab name" />
+      <div class="modal-buttons">
+        <button id="renameSubtabSaveBtn">Save Name</button>
+        <button id="renameSubtabCancelBtn" class="danger-btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="moveSubtabModal">
+    <div class="modal">
+      <h2 id="moveSubtabTitle">Organize Asset:</h2>
+      <div class="modal-buttons" id="moveSubtabButtons"></div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_CATEGORIES = [
+      { id: "bodies",      label: "Bodies",      hint: "Tap + Add Images (or drag & drop) to add body bases." },
+      { id: "heads",       label: "Heads",       hint: "Tap + Add Images (or drag & drop) to add heads & faces." },
+      { id: "tops",        label: "Tops",        hint: "Tap + Add Images (or drag & drop) to add tops & shirts." },
+      { id: "pants",       label: "Pants",       hint: "Tap + Add Images (or drag & drop) to add pants & trousers." },
+      { id: "shorts",      label: "Shorts",      hint: "Tap + Add Images (or drag & drop) to add shorts." },
+      { id: "skirts",      label: "Skirts",      hint: "Tap + Add Images (or drag & drop) to add skirts." },
+      { id: "dresses",     label: "Dresses",     hint: "Tap + Add Images (or drag & drop) to add dresses." },
+      { id: "outfits",     label: "Outfits",     hint: "Tap + Add Images (or drag & drop) to add full outfits." },
+      { id: "bikinis",     label: "Bikinis",     hint: "Tap + Add Images (or drag & drop) to add bikinis & swimwear." },
+      { id: "legwear",     label: "Legwear",     hint: "Tap + Add Images (or drag & drop) to add legwear & socks." },
+      { id: "shoes",       label: "Shoes",       hint: "Tap + Add Images (or drag & drop) to add shoes & boots." },
+      { id: "accessories", label: "Accessories", hint: "Tap + Add Images (or drag & drop) to add accessories." },
+      { id: "Males",       label: "Males",       hint: "Tap + Add Images (or drag & drop) to add male stuff." },
+      { id: "stuff",       label: "Stuff",       hint: "Tap + Add Images (or drag & drop) to add misc items." },
+      { id: "favourites",  label: "Favourites",  hint: 'Select any placed item and tap "★ Fav" to keep it here.' }
+    ];
+
+    const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4];
+    const PAINT_ZOOM_STEPS = [0.25, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32];
+    const ALL_SUBTAB = "__all__";
+
+    let customCategories = [], customTabLabels = {}, deletedDefaultTabs = [];
+    let tabOrder = DEFAULT_CATEGORIES.map((c) => c.id), activeCategory = "bodies";
+    let customSubtabs = {}, activeSubtabs = {}, wardrobeItems = [], savedWardrobesList = [], activeWardrobeName = null;
+    let placedItems = [], selectedUids = new Set(), selectedUid = null, contextTargetUid = null, multiSelectMode = false;
+    let selectedTrayIds = new Set(), lastTrayClickedId = null, traySelectMode = false, contextTrayTargetIds = [];
+    let dollHistory = [], dollHistoryIdx = -1;
+    let pendingWardrobeData = null, pendingWardrobeName = null, renamingTabId = null, renamingSubtabOld = null;
+    let draggedMainTabId = null, draggedSubtabName = null, draggedTrayItemId = null;
+    let canvasZoom = 1, canvasW = 450, canvasH = 600, db = null;
+
+    const $ = (id) => document.getElementById(id);
+    const modeDollBtn = $("modeDollBtn"), modePaintBtn = $("modePaintBtn");
+    const dollmakerView = $("dollmakerView"), paintView = $("paintView"), dollmakerHeaderControls = $("dollmakerHeaderControls");
+    const canvasViewport = $("canvasViewport"), canvasSizer = $("canvasSizer"), dollCanvas = $("dollCanvas");
+    const selectedBar = $("selectedBar"), selectedBarLabel = $("selectedBarLabel"), selectedPaintBtn = $("selectedPaintBtn");
+    const selectedRotateSlider = $("selectedRotateSlider"), selectedRotateVal = $("selectedRotateVal");
+    const dollUndoBtn = $("dollUndoBtn"), dollRedoBtn = $("dollRedoBtn"), multiSelectBtn = $("multiSelectBtn");
+    const zoomOutBtn = $("zoomOutBtn"), zoomSlider = $("zoomSlider"), zoomInBtn = $("zoomInBtn"), zoomResetBtn = $("zoomResetBtn");
+    const categoryTabsEl = $("categoryTabs"), subtabsBarEl = $("subtabsBar"), wardrobesBarEl = $("wardrobesBar");
+    const trayDropzone = $("trayDropzone"), trayHintText = $("trayHintText"), clearTabBtn = $("clearTabBtn");
+    const traySelectModeBtn = $("traySelectModeBtn"), trayBulkBar = $("trayBulkBar"), trayBulkCount = $("trayBulkCount");
+    const trayBulkFlipHBtn = $("trayBulkFlipHBtn"), trayBulkMoveBtn = $("trayBulkMoveBtn"), trayBulkDeleteBtn = $("trayBulkDeleteBtn");
+    const contextMenu = $("contextMenu"), ctxEditPaintBtn = $("ctxEditPaintBtn");
+    const trayContextMenu = $("trayContextMenu"), trayCtxEditPaintBtn = $("trayCtxEditPaintBtn");
+    const downloadModal = $("downloadModal");
+    const saveWardrobeModal = $("saveWardrobeModal"), saveWardrobeNameInput = $("saveWardrobeNameInput");
+    const loadWardrobeModal = $("loadWardrobeModal"), loadWardrobeTitle = $("loadWardrobeTitle");
+    const addTabModal = $("addTabModal"), addTabInput = $("addTabInput");
+    const renameTabModal = $("renameTabModal"), renameTabTitle = $("renameTabTitle"), renameTabInput = $("renameTabInput");
+    const addSubtabModal = $("addSubtabModal"), addSubtabTitle = $("addSubtabTitle"), addSubtabInput = $("addSubtabInput");
+    const renameSubtabModal = $("renameSubtabModal"), renameSubtabTitle = $("renameSubtabTitle"), renameSubtabInput = $("renameSubtabInput");
+    const moveSubtabModal = $("moveSubtabModal"), moveSubtabTitle = $("moveSubtabTitle"), moveSubtabButtons = $("moveSubtabButtons");
+    const canvasColorPicker = $("canvasColorPicker"), checkerboardToggle = $("checkerboardToggle");
+    const canvasWidthInput = $("canvasWidthInput"), canvasHeightInput = $("canvasHeightInput"), pixelatedToggle = $("pixelatedToggle");
+    const hiddenFileInput = $("hiddenFileInput"), hiddenImportInput = $("hiddenImportInput");
+
+    function getAllCategories() {
+      const visibleDefaults = DEFAULT_CATEGORIES.filter((c) => !deletedDefaultTabs.includes(c.id));
+      return [...visibleDefaults, ...customCategories].map((c) => ({ ...c, label: customTabLabels[c.id] || c.label }));
+    }
+    function getCategoryObj(catId) {
+      return getAllCategories().find((c) => c.id === catId) || {
+        id: catId, label: customTabLabels[catId] || catId, hint: "Tap + Add Images (or drag & drop) to add items."
+      };
+    }
+
+    function switchMode(mode) {
+      modeDollBtn.classList.toggle("active", mode === "doll");
+      modePaintBtn.classList.toggle("active", mode === "paint");
+      dollmakerView.classList.toggle("hidden", mode !== "doll");
+      dollmakerHeaderControls.classList.toggle("hidden", mode !== "doll");
+      paintView.classList.toggle("hidden", mode !== "paint");
+      hideContextMenu();
+      if (mode === "paint" && typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs();
+    }
+    modeDollBtn.addEventListener("click", () => switchMode("doll"));
+    modePaintBtn.addEventListener("click", () => switchMode("paint"));
+
+    function bindScrollHold(btn, direction) {
+      let holdTimer = null, holdInterval = null, didHold = false;
+      const stop = () => { clearTimeout(holdTimer); clearInterval(holdInterval); holdTimer = null; holdInterval = null; };
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); didHold = false; stop();
+        holdTimer = setTimeout(() => { didHold = true; holdInterval = setInterval(() => { trayDropzone.scrollTop += direction * 20; }, 25); }, 220);
+      });
+      btn.addEventListener("pointerup", () => { if (!didHold) trayDropzone.scrollBy({ top: direction * 200, behavior: "smooth" }); stop(); });
+      btn.addEventListener("click", (e) => { if (e.detail === 0) trayDropzone.scrollBy({ top: direction * 200, behavior: "smooth" }); });
+      btn.addEventListener("pointerleave", stop); btn.addEventListener("pointercancel", stop);
+    }
+    bindScrollHold($("trayScrollUpBtn"), -1);
+    bindScrollHold($("trayScrollDownBtn"), 1);
+
+    const hasPyApi = () => !!(window.pywebview && window.pywebview.api);
+    const hasCapFs = () => !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem);
+    const hasCapShare = () => !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share);
+
+    async function saveAndroidFile(filename, data, isBase64) {
+      const { Filesystem, Share } = window.Capacitor.Plugins;
+      const opts = { path: filename, data, directory: "CACHE" };
+      if (!isBase64) opts.encoding = "utf8";
+      const res = await Filesystem.writeFile(opts);
+      if (hasCapShare()) {
+        try { await Share.share({ title: filename, files: [res.uri] }); }
+        catch (_) { await Share.share({ title: filename, url: res.uri }); }
+      } else alert("Saved file: " + res.uri);
+    }
+
+    async function triggerPngSave(dataUrl, filename) {
+      if (hasCapFs()) {
+        try { await saveAndroidFile(filename, dataUrl.split(",")[1], true); }
+        catch (err) { alert("Could not save PNG: " + err.message); }
+      } else if (hasPyApi()) {
+        await window.pywebview.api.save_png(dataUrl, filename);
+      } else {
+        const link = document.createElement("a"); link.download = filename; link.href = dataUrl; link.click();
+      }
+    }
+
+    async function syncPyWardrobe() {
+      if (hasPyApi()) { try { await window.pywebview.api.save_wardrobe(wardrobeItems); } catch (err) { console.error(err); } }
+    }
+
+    function openDB() {
+      return new Promise((resolve) => {
+        try {
+          if (!window.indexedDB) return resolve(null);
+          const req = indexedDB.open("MakeYourOwnDollmakerDB", 2);
+          req.onupgradeneeded = (e) => {
+            const d = e.target.result;
+            if (!d.objectStoreNames.contains("wardrobe")) d.createObjectStore("wardrobe", { keyPath: "id" });
+            if (!d.objectStoreNames.contains("saved_wardrobes")) d.createObjectStore("saved_wardrobes", { keyPath: "name" });
+          };
+          req.onsuccess = (e) => resolve(e.target.result);
+          req.onerror = () => resolve(null);
+        } catch (_) { resolve(null); }
+      });
+    }
+
+    function dbLoadAll() {
+      return new Promise((resolve) => {
+        if (!db) return resolve([]);
+        const req = db.transaction("wardrobe", "readonly").objectStore("wardrobe").getAll();
+        req.onsuccess = () => resolve((req.result || []).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)));
+        req.onerror = () => resolve([]);
+      });
+    }
+    function dbPutItem(item) { if (db) db.transaction("wardrobe", "readwrite").objectStore("wardrobe").put(item); syncPyWardrobe(); }
+    function dbPutMany(items) {
+      if (db && items.length) { const st = db.transaction("wardrobe", "readwrite").objectStore("wardrobe"); items.forEach((it) => st.put(it)); }
+      syncPyWardrobe();
+    }
+    function dbDeleteItem(id) { if (db) db.transaction("wardrobe", "readwrite").objectStore("wardrobe").delete(id); syncPyWardrobe(); }
+    function dbDeleteMany(ids) {
+      if (db && ids.length) { const st = db.transaction("wardrobe", "readwrite").objectStore("wardrobe"); ids.forEach((id) => st.delete(id)); }
+      syncPyWardrobe();
+    }
+    function dbClearAll() {
+      return new Promise((resolve) => {
+        if (!db) return resolve();
+        const req = db.transaction("wardrobe", "readwrite").objectStore("wardrobe").clear();
+        req.onsuccess = resolve; req.onerror = resolve;
+      });
+    }
+
+    function ensureInitialOrders(items) { items.forEach((it, i) => { if (typeof it.order !== "number" || Number.isNaN(it.order)) it.order = i * 1000; }); }
+    function nextAppendOrder() { return wardrobeItems.length ? (wardrobeItems[wardrobeItems.length - 1].order ?? wardrobeItems.length * 1000) + 1000 : 1000; }
+    function reindexAllOrders() { wardrobeItems.forEach((it, i) => { it.order = i * 1000; }); }
+
+    function reorderWardrobeItem(fromId, toId, insertBefore) {
+      const fromIdx = wardrobeItems.findIndex((w) => w.id === fromId);
+      const targetIdx = wardrobeItems.findIndex((w) => w.id === toId);
+      if (fromIdx === -1 || targetIdx === -1 || fromIdx === targetIdx) return;
+      const [moved] = wardrobeItems.splice(fromIdx, 1);
+      let newIdx = wardrobeItems.findIndex((w) => w.id === toId) + (insertBefore ? 0 : 1);
+      wardrobeItems.splice(newIdx, 0, moved);
+
+      if (wardrobeItems.length === 1) { moved.order = 1000; dbPutItem(moved); }
+      else if (newIdx === 0) { moved.order = (wardrobeItems[1].order ?? 1000) - 1000; dbPutItem(moved); }
+      else if (newIdx === wardrobeItems.length - 1) { moved.order = (wardrobeItems[newIdx - 1].order ?? (newIdx - 1) * 1000) + 1000; dbPutItem(moved); }
+      else {
+        const p = wardrobeItems[newIdx - 1].order ?? (newIdx - 1) * 1000, n = wardrobeItems[newIdx + 1].order ?? (newIdx + 1) * 1000;
+        if (Math.abs(n - p) < 0.001) { reindexAllOrders(); dbPutMany(wardrobeItems); }
+        else { moved.order = (p + n) / 2; dbPutItem(moved); }
+      }
+      renderTray(false);
+    }
+
+    function nudgeTrayItemInCategory(itemId, step) {
+      const sub = getActiveSubtab();
+      const vis = wardrobeItems.filter((it) => it.category === activeCategory && (sub === ALL_SUBTAB || it.subtab === sub));
+      const vIdx = vis.findIndex((i) => i.id === itemId);
+      if (vIdx === -1) return;
+      if (step === "top" && vIdx > 0) reorderWardrobeItem(itemId, vis[0].id, true);
+      else if (step === -1 && vIdx > 0) reorderWardrobeItem(itemId, vis[vIdx - 1].id, true);
+      else if (step === 1 && vIdx < vis.length - 1) reorderWardrobeItem(itemId, vis[vIdx + 1].id, false);
+    }
+
+    async function refreshSavedWardrobesList() {
+      if (hasPyApi()) savedWardrobesList = await window.pywebview.api.list_saved_wardrobes();
+      else if (db) {
+        savedWardrobesList = await new Promise((resolve) => {
+          const req = db.transaction("saved_wardrobes", "readonly").objectStore("saved_wardrobes").getAll();
+          req.onsuccess = () => resolve((req.result || []).map((r) => ({ name: r.name, count: (r.items || []).length })).sort((a, b) => a.name.localeCompare(b.name)));
+          req.onerror = () => resolve([]);
+        });
+      }
+      renderWardrobesBar();
+    }
+    async function saveNamedWardrobe(name, items) {
+      if (hasPyApi()) savedWardrobesList = await window.pywebview.api.save_named_wardrobe(name, items);
+      else if (db) {
+        await new Promise((res) => { const tx = db.transaction("saved_wardrobes", "readwrite"); tx.objectStore("saved_wardrobes").put({ name, items }); tx.oncomplete = res; tx.onerror = res; });
+        await refreshSavedWardrobesList(); return;
+      }
+      renderWardrobesBar();
+    }
+    async function fetchNamedWardrobeItems(name) {
+      if (hasPyApi()) return await window.pywebview.api.load_named_wardrobe(name);
+      if (db) return await new Promise((res) => { const r = db.transaction("saved_wardrobes", "readonly").objectStore("saved_wardrobes").get(name); r.onsuccess = () => res(r.result ? r.result.items || [] : []); r.onerror = () => res([]); });
+      return [];
+    }
+    async function removeNamedWardrobe(name) {
+      if (hasPyApi()) savedWardrobesList = await window.pywebview.api.delete_named_wardrobe(name);
+      else if (db) {
+        await new Promise((res) => { const tx = db.transaction("saved_wardrobes", "readwrite"); tx.objectStore("saved_wardrobes").delete(name); tx.oncomplete = res; tx.onerror = res; });
+        if (activeWardrobeName === name) activeWardrobeName = null;
+        await refreshSavedWardrobesList(); return;
+      }
+      if (activeWardrobeName === name) activeWardrobeName = null;
+      renderWardrobesBar();
+    }
+
+    function saveCustomTabsStorage() {
+      try {
+        localStorage.setItem("doll_custom_tabs", JSON.stringify(customCategories));
+        localStorage.setItem("doll_tab_labels", JSON.stringify(customTabLabels));
+        localStorage.setItem("doll_deleted_tabs", JSON.stringify(deletedDefaultTabs));
+      } catch (_) {}
+    }
+    function loadCustomTabsStorage() {
+      try {
+        const p = JSON.parse(localStorage.getItem("doll_custom_tabs") || "[]");
+        if (Array.isArray(p)) customCategories = p.filter((c) => c && typeof c.id === "string" && c.id && typeof c.label === "string");
+      } catch (_) { customCategories = []; }
+      try {
+        const l = JSON.parse(localStorage.getItem("doll_tab_labels") || "{}");
+        if (l && typeof l === "object") customTabLabels = l;
+      } catch (_) { customTabLabels = {}; }
+      try {
+        const d = JSON.parse(localStorage.getItem("doll_deleted_tabs") || "[]");
+        if (Array.isArray(d)) deletedDefaultTabs = d;
+      } catch (_) { deletedDefaultTabs = []; }
+    }
+
+    function saveTabOrder() { try { localStorage.setItem("doll_tab_order", JSON.stringify(tabOrder)); } catch (_) {} }
+    function loadTabOrder() {
+      const validIds = getAllCategories().map((c) => c.id);
+      try {
+        const p = JSON.parse(localStorage.getItem("doll_tab_order") || "null");
+        if (Array.isArray(p)) {
+          const cleaned = p.filter((id) => validIds.includes(id));
+          validIds.forEach((id) => { if (!cleaned.includes(id)) cleaned.push(id); });
+          tabOrder = cleaned; return;
+        }
+      } catch (_) {}
+      tabOrder = validIds;
+    }
+
+    function syncTabsFromItems() {
+      const knownIds = new Set(getAllCategories().map((c) => c.id));
+      let addedCustom = false;
+      for (const it of wardrobeItems) {
+        if (it.category && !knownIds.has(it.category)) {
+          if (deletedDefaultTabs.includes(it.category)) {
+            deletedDefaultTabs = deletedDefaultTabs.filter((id) => id !== it.category);
+          } else {
+            customCategories.push({ id: it.category, label: customTabLabels[it.category] || it.category, hint: "Tap + Add Images (or drag & drop) to add items." });
+          }
+          knownIds.add(it.category);
+          if (!tabOrder.includes(it.category)) tabOrder.push(it.category);
+          addedCustom = true;
+        }
+      }
+      if (addedCustom) { saveCustomTabsStorage(); saveTabOrder(); }
+    }
+
+    function saveSubtabsStorage() { try { localStorage.setItem("doll_custom_subtabs", JSON.stringify(customSubtabs)); } catch (_) {} }
+    function loadSubtabsStorage() { try { customSubtabs = JSON.parse(localStorage.getItem("doll_custom_subtabs") || "{}") || {}; } catch (_) { customSubtabs = {}; } }
+    function syncSubtabsFromItems() {
+      let changed = false;
+      for (const it of wardrobeItems) {
+        if (it.category && it.subtab) {
+          if (!Array.isArray(customSubtabs[it.category])) customSubtabs[it.category] = [];
+          if (!customSubtabs[it.category].includes(it.subtab)) { customSubtabs[it.category].push(it.subtab); changed = true; }
+        }
+      }
+      if (changed) saveSubtabsStorage();
+    }
+    function getActiveSubtab(catId = activeCategory) { return activeSubtabs[catId] || ALL_SUBTAB; }
+
+    function uid() { return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8); }
+    function slugifyTabId(label) {
+      const base = label.toLowerCase().trim().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "tab";
+      const existing = new Set(getAllCategories().map((c) => c.id));
+      if (!existing.has(base)) return base;
+      let n = 2;
+      while (existing.has(`${base}_${n}`)) n++;
+      return `${base}_${n}`;
+    }
+    function loadImageMeta(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res({ width: im.naturalWidth, height: im.naturalHeight }); im.onerror = rej; im.src = src; }); }
+    function fileToDataURL(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
+    function clearDropMarkers(c) { c.querySelectorAll(".drop-before, .drop-after, .drop-target-tab").forEach((el) => el.classList.remove("drop-before", "drop-after", "drop-target-tab")); }
+
+    // --- Canvas Selection Helpers ---
+    function getSelectedItems() { return placedItems.filter((it) => selectedUids.has(it.uid)); }
+    function clearSelectionState() { selectedUids.clear(); selectedUid = null; }
+    function setSingleSelection(id) { selectedUids.clear(); if (id) selectedUids.add(id); selectedUid = id || null; }
+    function toggleSelection(id) {
+      if (selectedUids.has(id)) {
+        selectedUids.delete(id);
+        if (selectedUid === id) selectedUid = selectedUids.size ? Array.from(selectedUids).pop() : null;
+      } else {
+        selectedUids.add(id); selectedUid = id;
+      }
+    }
+    multiSelectBtn.addEventListener("click", () => {
+      multiSelectMode = !multiSelectMode;
+      multiSelectBtn.classList.toggle("multi-on", multiSelectMode);
+      multiSelectBtn.textContent = multiSelectMode ? "☑ Multi: ON" : "☑ Multi: Off";
+    });
+
+    // --- Tray Selection Helpers ---
+    function getVisibleTrayItems() {
+      const sub = getActiveSubtab();
+      return wardrobeItems.filter((it) => it.category === activeCategory && (sub === ALL_SUBTAB || it.subtab === sub));
+    }
+    function syncTrayBulkBar() {
+      const validIds = new Set(wardrobeItems.map((w) => w.id));
+      for (const id of Array.from(selectedTrayIds)) if (!validIds.has(id)) selectedTrayIds.delete(id);
+      const count = selectedTrayIds.size;
+      trayBulkBar.classList.toggle("open", count > 0 || traySelectMode);
+      trayBulkCount.textContent = `${count} selected`;
+      trayBulkFlipHBtn.disabled = count === 0;
+      trayBulkMoveBtn.disabled = count === 0;
+      trayBulkDeleteBtn.disabled = count === 0;
+      traySelectModeBtn.classList.toggle("multi-on", traySelectMode);
+      traySelectModeBtn.textContent = traySelectMode ? "☑ Select: ON" : "☑ Select Assets";
+    }
+    function updateTraySelectionVisuals() {
+      trayDropzone.querySelectorAll(".tray-item").forEach((card) => card.classList.toggle("tray-selected", selectedTrayIds.has(card.dataset.id)));
+      syncTrayBulkBar();
+    }
+    function clearTraySelection() { selectedTrayIds.clear(); lastTrayClickedId = null; updateTraySelectionVisuals(); }
+    function getDraggedTrayItems() {
+      if (!draggedTrayItemId) return [];
+      if (selectedTrayIds.has(draggedTrayItemId) && selectedTrayIds.size > 1) return wardrobeItems.filter((w) => selectedTrayIds.has(w.id));
+      const single = wardrobeItems.find((w) => w.id === draggedTrayItemId);
+      return single ? [single] : [];
+    }
+
+    async function flipTrayItems(items, flipH, flipV) {
+      if (!items || !items.length) return;
+      for (const item of items) {
+        try {
+          const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = item.src; });
+          const w = img.naturalWidth || item.width, h = img.naturalHeight || item.height;
+          const c = document.createElement("canvas"); c.width = w; c.height = h;
+          const ctx = c.getContext("2d");
+          ctx.translate(flipH ? w : 0, flipV ? h : 0);
+          ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+          ctx.drawImage(img, 0, 0);
+          item.src = c.toDataURL("image/png"); item.width = w; item.height = h;
+        } catch (err) { console.error("Failed flipping asset:", err); }
+      }
+      dbPutMany(items); renderTray(false);
+    }
+
+    traySelectModeBtn.addEventListener("click", () => { traySelectMode = !traySelectMode; syncTrayBulkBar(); });
+    $("trayBulkSelectAllBtn").addEventListener("click", () => {
+      const vis = getVisibleTrayItems();
+      vis.forEach((it) => selectedTrayIds.add(it.id));
+      if (vis.length) lastTrayClickedId = vis[vis.length - 1].id;
+      updateTraySelectionVisuals();
+    });
+    $("trayBulkClearBtn").addEventListener("click", () => { traySelectMode = false; clearTraySelection(); });
+    trayBulkFlipHBtn.addEventListener("click", async () => {
+      const targets = wardrobeItems.filter((w) => selectedTrayIds.has(w.id));
+      if (targets.length) await flipTrayItems(targets, true, false);
+    });
+    trayBulkMoveBtn.addEventListener("click", () => {
+      const targets = wardrobeItems.filter((w) => selectedTrayIds.has(w.id));
+      if (targets.length) openMoveToSubtabModal(targets);
+    });
+    trayBulkDeleteBtn.addEventListener("click", () => {
+      const targets = wardrobeItems.filter((w) => selectedTrayIds.has(w.id));
+      if (!targets.length || !confirm(`Delete ${targets.length} selected asset(s) from your wardrobe?`)) return;
+      const delSet = new Set(targets.map((t) => t.id));
+      wardrobeItems = wardrobeItems.filter((w) => !delSet.has(w.id));
+      dbDeleteMany(Array.from(delSet)); clearTraySelection(); renderTray(false);
+    });
+
+    // --- Dollmaker Undo / Redo ---
+    function syncDollHistoryButtons() {
+      dollUndoBtn.disabled = dollHistoryIdx <= 0;
+      dollRedoBtn.disabled = dollHistoryIdx < 0 || dollHistoryIdx >= dollHistory.length - 1;
+    }
+    function pushDollHistory() {
+      const snap = { items: placedItems.map((it) => ({ ...it })), selectedUid, selectedUids: Array.from(selectedUids) };
+      dollHistory = dollHistory.slice(0, dollHistoryIdx + 1);
+      dollHistory.push(snap);
+      if (dollHistory.length > 40) dollHistory.shift();
+      dollHistoryIdx = dollHistory.length - 1;
+      syncDollHistoryButtons();
+    }
+    function restoreDollSnapshot(snap) {
+      placedItems = snap.items.map((it) => ({ ...it }));
+      const validIds = new Set(placedItems.map((it) => it.uid));
+      const rawList = snap.selectedUids || (snap.selectedUid ? [snap.selectedUid] : []);
+      selectedUids = new Set(rawList.filter((id) => validIds.has(id)));
+      selectedUid = snap.selectedUid && validIds.has(snap.selectedUid) ? snap.selectedUid : (selectedUids.size ? Array.from(selectedUids).pop() : null);
+      renderCanvas(); syncDollHistoryButtons();
+    }
+    function dollUndo() { if (dollHistoryIdx > 0) { dollHistoryIdx--; restoreDollSnapshot(dollHistory[dollHistoryIdx]); } }
+    function dollRedo() { if (dollHistoryIdx < dollHistory.length - 1) { dollHistoryIdx++; restoreDollSnapshot(dollHistory[dollHistoryIdx]); } }
+    dollUndoBtn.addEventListener("click", dollUndo);
+    dollRedoBtn.addEventListener("click", dollRedo);
+
+    // --- Build Zone Zoom & Settings ---
+    function applyZoomAndSize() {
+      canvasViewport.style.width = Math.min(620, canvasW + 6) + "px";
+      canvasViewport.style.height = Math.min(680, canvasH + 6) + "px";
+      dollCanvas.style.width = canvasW + "px"; dollCanvas.style.height = canvasH + "px";
+      dollCanvas.style.transform = `scale(${canvasZoom})`;
+      canvasSizer.style.width = Math.round(canvasW * canvasZoom) + "px";
+      canvasSizer.style.height = Math.round(canvasH * canvasZoom) + "px";
+      const pct = Math.round(canvasZoom * 100);
+      zoomResetBtn.textContent = pct + "%"; zoomSlider.value = pct;
+    }
+    function setZoom(nextZoom) {
+      const oldZoom = canvasZoom, newZoom = Math.max(0.25, Math.min(4, Math.round(nextZoom * 100) / 100));
+      if (newZoom === oldZoom) return;
+      const vw = canvasViewport.clientWidth, vh = canvasViewport.clientHeight;
+      const cx = (canvasViewport.scrollLeft + vw / 2) / oldZoom, cy = (canvasViewport.scrollTop + vh / 2) / oldZoom;
+      canvasZoom = newZoom; applyZoomAndSize();
+      canvasViewport.scrollLeft = Math.max(0, cx * newZoom - vw / 2);
+      canvasViewport.scrollTop = Math.max(0, cy * newZoom - vh / 2);
+    }
+    zoomOutBtn.addEventListener("click", () => setZoom([...ZOOM_STEPS].reverse().find((z) => z < canvasZoom - 0.01) ?? ZOOM_STEPS[0]));
+    zoomInBtn.addEventListener("click", () => setZoom(ZOOM_STEPS.find((z) => z > canvasZoom + 0.01) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1]));
+    zoomSlider.addEventListener("input", () => setZoom(Number(zoomSlider.value) / 100));
+    zoomResetBtn.addEventListener("click", () => setZoom(1));
+    canvasViewport.addEventListener("wheel", (e) => {
+      if (!e.ctrlKey) return; e.preventDefault();
+      if (e.deltaY < 0) setZoom(ZOOM_STEPS.find((z) => z > canvasZoom + 0.01) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1]);
+      else setZoom([...ZOOM_STEPS].reverse().find((z) => z < canvasZoom - 0.01) ?? ZOOM_STEPS[0]);
+    }, { passive: false });
+
+    function applyCanvasBackdrop() { dollCanvas.style.backgroundColor = checkerboardToggle.checked ? "transparent" : canvasColorPicker.value; }
+    function loadSettings() {
+      loadCustomTabsStorage(); loadTabOrder(); loadSubtabsStorage();
+      if (!tabOrder.includes(activeCategory)) activeCategory = tabOrder[0] || "bodies";
+      try {
+        const c = localStorage.getItem("doll_canvas_color"), chk = localStorage.getItem("doll_checkerboard");
+        const sw = localStorage.getItem("doll_canvas_w"), sh = localStorage.getItem("doll_canvas_h"), pix = localStorage.getItem("doll_pixelated");
+        if (c) canvasColorPicker.value = c;
+        if (chk !== null) checkerboardToggle.checked = chk === "true";
+        applyCanvasBackdrop();
+        if (sw && sh) { canvasW = Math.max(150, Math.min(1400, Number(sw) || 450)); canvasH = Math.max(150, Math.min(1400, Number(sh) || 600)); canvasWidthInput.value = canvasW; canvasHeightInput.value = canvasH; }
+        applyZoomAndSize();
+        if (pix !== null) { pixelatedToggle.checked = pix === "true"; dollCanvas.classList.toggle("pixelated", pixelatedToggle.checked); }
+      } catch (_) {}
+    }
+    canvasColorPicker.addEventListener("input", () => { checkerboardToggle.checked = false; applyCanvasBackdrop(); try { localStorage.setItem("doll_canvas_color", canvasColorPicker.value); localStorage.setItem("doll_checkerboard", "false"); } catch (_) {} });
+    checkerboardToggle.addEventListener("change", () => { applyCanvasBackdrop(); try { localStorage.setItem("doll_checkerboard", String(checkerboardToggle.checked)); } catch (_) {} });
+    function updateCanvasSize() {
+      canvasW = Math.max(150, Math.min(1400, Number(canvasWidthInput.value) || 450));
+      canvasH = Math.max(150, Math.min(1400, Number(canvasHeightInput.value) || 600));
+      applyZoomAndSize();
+      try { localStorage.setItem("doll_canvas_w", canvasW); localStorage.setItem("doll_canvas_h", canvasH); } catch (_) {}
+    }
+    canvasWidthInput.addEventListener("change", updateCanvasSize);
+    canvasHeightInput.addEventListener("change", updateCanvasSize);
+    pixelatedToggle.addEventListener("change", () => { dollCanvas.classList.toggle("pixelated", pixelatedToggle.checked); try { localStorage.setItem("doll_pixelated", String(pixelatedToggle.checked)); } catch (_) {} });
+
+    // --- Main Tabs ---
+    function moveMainTab(catId, step) {
+      const idx = tabOrder.indexOf(catId);
+      if (idx === -1) return;
+      if (step === -1 && idx > 0) [tabOrder[idx - 1], tabOrder[idx]] = [tabOrder[idx], tabOrder[idx - 1]];
+      else if (step === 1 && idx < tabOrder.length - 1) [tabOrder[idx + 1], tabOrder[idx]] = [tabOrder[idx], tabOrder[idx + 1]];
+      saveTabOrder(); renderTabs();
+      if (typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs();
+    }
+
+    function renderTabs() {
+      categoryTabsEl.innerHTML = "";
+      const allCats = getAllCategories();
+      tabOrder.forEach((catId, idx) => {
+        const cat = allCats.find((c) => c.id === catId);
+        if (!cat) return;
+        const isCustom = customCategories.some((c) => c.id === cat.id);
+
+        const chip = document.createElement("div");
+        chip.className = "main-tab-chip" + (cat.id === activeCategory ? " active" : "");
+        chip.draggable = true;
+        chip.title = "Click to open, drag to reorder, or drop asset(s) here to move into " + cat.label;
+
+        const btn = document.createElement("button");
+        btn.className = "main-tab-btn"; btn.textContent = cat.label;
+        btn.addEventListener("click", () => { activeCategory = cat.id; clearTraySelection(); renderTabs(); renderSubtabsBar(); renderTray(true); });
+
+        const leftBtn = document.createElement("button");
+        leftBtn.className = "main-tab-icon"; leftBtn.textContent = "◀"; leftBtn.title = `Move "${cat.label}" left`; leftBtn.disabled = idx === 0;
+        leftBtn.addEventListener("click", (e) => { e.stopPropagation(); moveMainTab(cat.id, -1); });
+
+        const rightBtn = document.createElement("button");
+        rightBtn.className = "main-tab-icon"; rightBtn.textContent = "▶"; rightBtn.title = `Move "${cat.label}" right`; rightBtn.disabled = idx === tabOrder.length - 1;
+        rightBtn.addEventListener("click", (e) => { e.stopPropagation(); moveMainTab(cat.id, 1); });
+
+        const renameBtn = document.createElement("button");
+        renameBtn.className = "main-tab-icon"; renameBtn.textContent = "✎"; renameBtn.title = `Rename tab "${cat.label}"`;
+        renameBtn.addEventListener("click", (e) => {
+          e.stopPropagation(); renamingTabId = cat.id;
+          renameTabTitle.textContent = `Rename Tab "${cat.label}":`;
+          renameTabInput.value = cat.label; renameTabModal.classList.add("open");
+          setTimeout(() => { renameTabInput.focus(); renameTabInput.select(); }, 40);
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "main-tab-icon"; delBtn.textContent = "×"; delBtn.title = `Delete tab "${cat.label}"`;
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (tabOrder.length <= 1) { alert("You must keep at least one tab."); return; }
+          const fallbackCat = (tabOrder.includes("stuff") && cat.id !== "stuff" ? "stuff" : null) || tabOrder.find((id) => id !== cat.id && id !== "favourites") || tabOrder.find((id) => id !== cat.id);
+          const fallbackLabel = getCategoryObj(fallbackCat).label;
+          if (!confirm(`Delete tab "${cat.label}"? Any items inside will move to "${fallbackLabel}" so nothing is lost.`)) return;
+
+          if (isCustom) customCategories = customCategories.filter((c) => c.id !== cat.id);
+          else if (!deletedDefaultTabs.includes(cat.id)) deletedDefaultTabs.push(cat.id);
+          delete customTabLabels[cat.id]; delete customSubtabs[cat.id]; delete activeSubtabs[cat.id];
+          tabOrder = tabOrder.filter((id) => id !== cat.id);
+
+          const moved = [];
+          wardrobeItems.forEach((it) => { if (it.category === cat.id) { it.category = fallbackCat; delete it.subtab; moved.push(it); } });
+          if (moved.length) dbPutMany(moved);
+
+          saveCustomTabsStorage(); saveTabOrder(); saveSubtabsStorage();
+          if (activeCategory === cat.id) activeCategory = tabOrder[0];
+          clearTraySelection(); renderTabs(); renderSubtabsBar(); renderTray(true);
+          if (typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs();
+        });
+
+        chip.appendChild(btn); chip.appendChild(leftBtn); chip.appendChild(rightBtn); chip.appendChild(renameBtn); chip.appendChild(delBtn);
+
+        chip.addEventListener("dragstart", (e) => { draggedMainTabId = cat.id; chip.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("application/x-main-tab", cat.id); });
+        chip.addEventListener("dragend", () => { draggedMainTabId = null; chip.classList.remove("dragging"); clearDropMarkers(categoryTabsEl); });
+        chip.addEventListener("dragover", (e) => {
+          if (draggedMainTabId && draggedMainTabId !== cat.id) {
+            e.preventDefault(); e.dataTransfer.dropEffect = "move"; clearDropMarkers(categoryTabsEl);
+            const r = chip.getBoundingClientRect(); chip.classList.add(e.clientX < r.left + r.width / 2 ? "drop-before" : "drop-after");
+          } else if (draggedTrayItemId && cat.id !== "favourites") {
+            e.preventDefault(); e.dataTransfer.dropEffect = "move"; clearDropMarkers(categoryTabsEl); chip.classList.add("drop-target-tab");
+          }
+        });
+        chip.addEventListener("dragleave", () => chip.classList.remove("drop-before", "drop-after", "drop-target-tab"));
+        chip.addEventListener("drop", (e) => {
+          if (draggedMainTabId && draggedMainTabId !== cat.id) {
+            e.preventDefault(); e.stopPropagation();
+            const r = chip.getBoundingClientRect(), before = e.clientX < r.left + r.width / 2, fromIdx = tabOrder.indexOf(draggedMainTabId);
+            if (fromIdx !== -1) { const [m] = tabOrder.splice(fromIdx, 1); let toIdx = tabOrder.indexOf(cat.id); if (!before) toIdx += 1; tabOrder.splice(toIdx, 0, m); saveTabOrder(); }
+            draggedMainTabId = null; clearDropMarkers(categoryTabsEl); renderTabs();
+            if (typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs();
+          } else if (draggedTrayItemId && cat.id !== "favourites") {
+            e.preventDefault(); e.stopPropagation();
+            const moving = getDraggedTrayItems(); draggedTrayItemId = null; clearDropMarkers(categoryTabsEl);
+            if (moving.length) { moving.forEach((p) => { p.category = cat.id; delete p.subtab; }); dbPutMany(moving); clearTraySelection(); renderTray(false); }
+          }
+        });
+        categoryTabsEl.appendChild(chip);
+      });
+
+      const addTabBtn = document.createElement("button");
+      addTabBtn.className = "add-main-tab-btn"; addTabBtn.textContent = "+ Tab"; addTabBtn.title = "Create a new main category tab";
+      addTabBtn.addEventListener("click", () => { addTabInput.value = ""; addTabModal.classList.add("open"); setTimeout(() => addTabInput.focus(), 40); });
+      categoryTabsEl.appendChild(addTabBtn);
+    }
+
+    function createMainTab(rawLabel) {
+      const label = rawLabel.trim(); if (!label) return;
+      const id = slugifyTabId(label);
+      customCategories.push({ id, label, hint: `Tap + Add Images (or drag & drop) to add ${label}.` });
+      tabOrder.push(id); activeCategory = id; clearTraySelection();
+      saveCustomTabsStorage(); saveTabOrder(); renderTabs(); renderSubtabsBar(); renderTray(true);
+      if (typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs(id);
+    }
+    $("addTabCreateBtn").addEventListener("click", () => { const n = addTabInput.value.trim(); if (!n) { alert("Please enter a tab name."); addTabInput.focus(); return; } createMainTab(n); addTabModal.classList.remove("open"); });
+    addTabInput.addEventListener("keydown", (e) => { if (e.key === "Enter") $("addTabCreateBtn").click(); if (e.key === "Escape") addTabModal.classList.remove("open"); });
+    $("addTabCancelBtn").addEventListener("click", () => addTabModal.classList.remove("open"));
+
+    $("renameTabSaveBtn").addEventListener("click", () => {
+      const newName = renameTabInput.value.trim();
+      if (!newName) { alert("Please enter a valid tab name."); renameTabInput.focus(); return; }
+      if (renamingTabId) {
+        customTabLabels[renamingTabId] = newName;
+        const cust = customCategories.find((c) => c.id === renamingTabId);
+        if (cust) cust.label = newName;
+        saveCustomTabsStorage();
+      }
+      renamingTabId = null; renameTabModal.classList.remove("open"); renderTabs(); renderSubtabsBar(); renderTray(false);
+      if (typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs();
+    });
+    renameTabInput.addEventListener("keydown", (e) => { if (e.key === "Enter") $("renameTabSaveBtn").click(); if (e.key === "Escape") { renamingTabId = null; renameTabModal.classList.remove("open"); } });
+    $("renameTabCancelBtn").addEventListener("click", () => { renamingTabId = null; renameTabModal.classList.remove("open"); });
+
+    // --- Sub-Tabs ---
+    function renderSubtabsBar() {
+      subtabsBarEl.innerHTML = "";
+      const catLabel = getCategoryObj(activeCategory).label, list = customSubtabs[activeCategory] || [], currentSub = getActiveSubtab();
+
+      const lbl = document.createElement("span"); lbl.className = "subtabs-label"; lbl.textContent = `${catLabel} Sub-Tabs:`;
+      subtabsBarEl.appendChild(lbl);
+
+      const allChip = document.createElement("div"); allChip.className = "subtab-chip" + (currentSub === ALL_SUBTAB ? " active" : "");
+      const allBtn = document.createElement("button"); allBtn.className = "subtab-btn"; allBtn.textContent = "All";
+      allBtn.addEventListener("click", () => { activeSubtabs[activeCategory] = ALL_SUBTAB; clearTraySelection(); renderSubtabsBar(); renderTray(true); });
+      allChip.addEventListener("dragover", (e) => { if (draggedTrayItemId) { e.preventDefault(); clearDropMarkers(subtabsBarEl); allChip.classList.add("drop-target-tab"); } });
+      allChip.addEventListener("dragleave", () => allChip.classList.remove("drop-target-tab"));
+      allChip.addEventListener("drop", (e) => {
+        if (!draggedTrayItemId) return;
+        e.preventDefault(); e.stopPropagation();
+        const moving = getDraggedTrayItems(); draggedTrayItemId = null; clearDropMarkers(subtabsBarEl);
+        if (moving.length) { moving.forEach((p) => { p.category = activeCategory; delete p.subtab; }); dbPutMany(moving); clearTraySelection(); renderTray(false); }
+      });
+      allChip.appendChild(allBtn); subtabsBarEl.appendChild(allChip);
+
+      list.forEach((subName) => {
+        const chip = document.createElement("div"); chip.className = "subtab-chip" + (currentSub === subName ? " active" : ""); chip.draggable = true;
+        chip.title = "Click to view, drag to reorder, drop asset(s) here to move, ✎ to rename, × to remove";
+
+        const btn = document.createElement("button"); btn.className = "subtab-btn"; btn.textContent = subName;
+        btn.addEventListener("click", () => { activeSubtabs[activeCategory] = subName; clearTraySelection(); renderSubtabsBar(); renderTray(true); });
+
+        const renameBtn = document.createElement("button"); renameBtn.className = "subtab-icon"; renameBtn.textContent = "✎"; renameBtn.title = `Rename "${subName}"`;
+        renameBtn.addEventListener("click", (e) => {
+          e.stopPropagation(); renamingSubtabOld = subName; renameSubtabTitle.textContent = `Rename "${subName}" in ${catLabel}:`;
+          renameSubtabInput.value = subName; renameSubtabModal.classList.add("open");
+          setTimeout(() => { renameSubtabInput.focus(); renameSubtabInput.select(); }, 40);
+        });
+
+        const delBtn = document.createElement("button"); delBtn.className = "subtab-icon"; delBtn.textContent = "×"; delBtn.title = `Remove sub-tab "${subName}"`;
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (confirm(`Remove sub-tab "${subName}"? (Images will remain safe in "${catLabel} → All".)`)) {
+            customSubtabs[activeCategory] = (customSubtabs[activeCategory] || []).filter((s) => s !== subName);
+            saveSubtabsStorage();
+            const chg = [];
+            wardrobeItems.forEach((it) => { if (it.category === activeCategory && it.subtab === subName) { delete it.subtab; chg.push(it); } });
+            if (chg.length) dbPutMany(chg);
+            if (activeSubtabs[activeCategory] === subName) activeSubtabs[activeCategory] = ALL_SUBTAB;
+            renderSubtabsBar(); renderTray(true);
+            if (typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs();
+          }
+        });
+
+        chip.addEventListener("dragstart", (e) => { draggedSubtabName = subName; chip.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("application/x-subtab", subName); });
+        chip.addEventListener("dragend", () => { draggedSubtabName = null; chip.classList.remove("dragging"); clearDropMarkers(subtabsBarEl); });
+        chip.addEventListener("dragover", (e) => {
+          if (draggedSubtabName && draggedSubtabName !== subName) {
+            e.preventDefault(); e.dataTransfer.dropEffect = "move"; clearDropMarkers(subtabsBarEl);
+            const r = chip.getBoundingClientRect(); chip.classList.add(e.clientX < r.left + r.width / 2 ? "drop-before" : "drop-after");
+          } else if (draggedTrayItemId) {
+            e.preventDefault(); e.dataTransfer.dropEffect = "move"; clearDropMarkers(subtabsBarEl); chip.classList.add("drop-target-tab");
+          }
+        });
+        chip.addEventListener("dragleave", () => chip.classList.remove("drop-before", "drop-after", "drop-target-tab"));
+        chip.addEventListener("drop", (e) => {
+          if (draggedSubtabName && draggedSubtabName !== subName) {
+            e.preventDefault(); e.stopPropagation();
+            const r = chip.getBoundingClientRect(), before = e.clientX < r.left + r.width / 2;
+            const arr = customSubtabs[activeCategory] || [], fromIdx = arr.indexOf(draggedSubtabName);
+            if (fromIdx !== -1) { const [m] = arr.splice(fromIdx, 1); let toIdx = arr.indexOf(subName); if (!before) toIdx += 1; arr.splice(toIdx, 0, m); saveSubtabsStorage(); }
+            draggedSubtabName = null; clearDropMarkers(subtabsBarEl); renderSubtabsBar();
+          } else if (draggedTrayItemId) {
+            e.preventDefault(); e.stopPropagation();
+            const moving = getDraggedTrayItems(); draggedTrayItemId = null; clearDropMarkers(subtabsBarEl);
+            if (moving.length) { moving.forEach((p) => { p.category = activeCategory; p.subtab = subName; }); dbPutMany(moving); clearTraySelection(); renderTray(false); }
+          }
+        });
+
+        chip.appendChild(btn); chip.appendChild(renameBtn); chip.appendChild(delBtn); subtabsBarEl.appendChild(chip);
+      });
+
+      const addBtn = document.createElement("button"); addBtn.className = "add-subtab-btn"; addBtn.textContent = "+ Sub-Tab";
+      addBtn.addEventListener("click", () => {
+        addSubtabTitle.textContent = `New Sub-Tab in ${catLabel}:`; addSubtabInput.value = ""; addSubtabModal.classList.add("open");
+        setTimeout(() => addSubtabInput.focus(), 40);
+      });
+      subtabsBarEl.appendChild(addBtn);
+    }
+
+    function createSubtab(rawName) {
+      const name = rawName.trim(); if (!name || name.toLowerCase() === "all") return;
+      if (!Array.isArray(customSubtabs[activeCategory])) customSubtabs[activeCategory] = [];
+      if (!customSubtabs[activeCategory].includes(name)) { customSubtabs[activeCategory].push(name); saveSubtabsStorage(); }
+      activeSubtabs[activeCategory] = name; clearTraySelection(); renderSubtabsBar(); renderTray(true);
+      if (typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs();
+    }
+    $("addSubtabCreateBtn").addEventListener("click", () => { const n = addSubtabInput.value.trim(); if (!n) { alert("Please enter a sub-tab name."); addSubtabInput.focus(); return; } createSubtab(n); addSubtabModal.classList.remove("open"); });
+    addSubtabInput.addEventListener("keydown", (e) => { if (e.key === "Enter") $("addSubtabCreateBtn").click(); if (e.key === "Escape") addSubtabModal.classList.remove("open"); });
+    $("addSubtabCancelBtn").addEventListener("click", () => addSubtabModal.classList.remove("open"));
+
+    $("renameSubtabSaveBtn").addEventListener("click", () => {
+      const newName = renameSubtabInput.value.trim();
+      if (!newName || newName.toLowerCase() === "all") { alert("Please enter a valid sub-tab name."); renameSubtabInput.focus(); return; }
+      const list = customSubtabs[activeCategory] || [];
+      if (newName !== renamingSubtabOld && list.includes(newName)) { alert(`"${newName}" already exists here.`); renameSubtabInput.focus(); return; }
+      const idx = list.indexOf(renamingSubtabOld);
+      if (idx !== -1) {
+        list[idx] = newName; saveSubtabsStorage();
+        const chg = [];
+        wardrobeItems.forEach((it) => { if (it.category === activeCategory && it.subtab === renamingSubtabOld) { it.subtab = newName; chg.push(it); } });
+        if (chg.length) dbPutMany(chg);
+        if (activeSubtabs[activeCategory] === renamingSubtabOld) activeSubtabs[activeCategory] = newName;
+      }
+      renamingSubtabOld = null; renameSubtabModal.classList.remove("open"); renderSubtabsBar(); renderTray(false);
+      if (typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs();
+    });
+    renameSubtabInput.addEventListener("keydown", (e) => { if (e.key === "Enter") $("renameSubtabSaveBtn").click(); if (e.key === "Escape") renameSubtabModal.classList.remove("open"); });
+    $("renameSubtabCancelBtn").addEventListener("click", () => { renamingSubtabOld = null; renameSubtabModal.classList.remove("open"); });
+
+    function openMoveToSubtabModal(itemOrItems) {
+      const items = Array.isArray(itemOrItems) ? itemOrItems : [itemOrItems];
+      if (!items.length) return;
+      const isSingle = items.length === 1, baseCat = isSingle ? items[0].category : activeCategory;
+      const catLabel = getCategoryObj(baseCat).label, subs = customSubtabs[baseCat] || [];
+
+      moveSubtabTitle.textContent = isSingle ? `Organize Item (${catLabel}):` : `Organize ${items.length} Selected Assets:`;
+      moveSubtabButtons.innerHTML = "";
+
+      if (isSingle) {
+        const orderRow = document.createElement("div"); orderRow.style.cssText = "display:flex; gap:6px; margin-bottom:4px;";
+        [["⬅ Left", -1], ["⬆ First", "top"], ["Right ➡", 1]].forEach(([lbl, step]) => {
+          const b = document.createElement("button"); b.style.flex = "1"; b.textContent = lbl;
+          b.addEventListener("click", () => { nudgeTrayItemInCategory(items[0].id, step); moveSubtabModal.classList.remove("open"); });
+          orderRow.appendChild(b);
+        });
+        moveSubtabButtons.appendChild(orderRow);
+      }
+
+      const flipRow = document.createElement("div"); flipRow.style.cssText = "display:flex; gap:6px; margin-bottom:4px;";
+      const fhBtn = document.createElement("button"); fhBtn.style.flex = "1"; fhBtn.textContent = "⇄ Flip Horizontally";
+      fhBtn.addEventListener("click", async () => { moveSubtabModal.classList.remove("open"); await flipTrayItems(items, true, false); });
+      const fvBtn = document.createElement("button"); fvBtn.style.flex = "1"; fvBtn.textContent = "⇅ Flip Vertically";
+      fvBtn.addEventListener("click", async () => { moveSubtabModal.classList.remove("open"); await flipTrayItems(items, false, true); });
+      flipRow.appendChild(fhBtn); flipRow.appendChild(fvBtn); moveSubtabButtons.appendChild(flipRow);
+
+      const mainRow = document.createElement("div"); mainRow.style.cssText = "display:flex; gap:6px; margin-bottom:4px;";
+      const catSel = document.createElement("select"); catSel.style.flex = "1";
+      tabOrder.forEach((cid) => {
+        const c = getCategoryObj(cid); if (!c) return;
+        const opt = document.createElement("option"); opt.value = c.id; opt.textContent = "Main Tab: " + c.label;
+        if (c.id === baseCat) opt.selected = true;
+        catSel.appendChild(opt);
+      });
+      const catGo = document.createElement("button"); catGo.textContent = "Move";
+      catGo.addEventListener("click", () => {
+        const dest = catSel.value; items.forEach((it) => { it.category = dest; delete it.subtab; });
+        dbPutMany(items); if (!isSingle) clearTraySelection(); renderTray(false); moveSubtabModal.classList.remove("open");
+      });
+      mainRow.appendChild(catSel); mainRow.appendChild(catGo); moveSubtabButtons.appendChild(mainRow);
+
+      const noneBtn = document.createElement("button");
+      noneBtn.textContent = `Sub-Tab (${catLabel}): All (None)` + (isSingle && !items[0].subtab ? " ✓" : "");
+      noneBtn.addEventListener("click", () => {
+        items.forEach((it) => { it.category = baseCat; delete it.subtab; });
+        dbPutMany(items); if (!isSingle) clearTraySelection(); moveSubtabModal.classList.remove("open"); renderTray(false);
+      });
+      moveSubtabButtons.appendChild(noneBtn);
+
+      subs.forEach((subName) => {
+        const b = document.createElement("button");
+        b.textContent = `Sub-Tab (${catLabel}): ${subName}` + (isSingle && items[0].subtab === subName ? " ✓" : "");
+        b.addEventListener("click", () => {
+          items.forEach((it) => { it.category = baseCat; it.subtab = subName; });
+          dbPutMany(items); if (!isSingle) clearTraySelection(); moveSubtabModal.classList.remove("open"); renderTray(false);
+        });
+        moveSubtabButtons.appendChild(b);
+      });
+
+      const cancelBtn = document.createElement("button"); cancelBtn.className = "danger-btn"; cancelBtn.textContent = "Cancel";
+      cancelBtn.addEventListener("click", () => moveSubtabModal.classList.remove("open"));
+      moveSubtabButtons.appendChild(cancelBtn); moveSubtabModal.classList.add("open");
+    }
+
+    function renderWardrobesBar() {
+      wardrobesBarEl.innerHTML = "";
+      const label = document.createElement("span"); label.className = "wardrobes-label"; label.textContent = "Wardrobes:";
+      wardrobesBarEl.appendChild(label);
+      if (!savedWardrobesList || !savedWardrobesList.length) {
+        const empty = document.createElement("span"); empty.className = "wardrobes-empty";
+        empty.textContent = 'None saved yet — tap "Save Wardrobe" to add one here.';
+        wardrobesBarEl.appendChild(empty); return;
+      }
+      savedWardrobesList.forEach((entry) => {
+        const chip = document.createElement("div"); chip.className = "wardrobe-chip" + (entry.name === activeWardrobeName ? " active" : "");
+        const loadBtn = document.createElement("button"); loadBtn.className = "chip-load"; loadBtn.textContent = `${entry.name} (${entry.count})`;
+        loadBtn.addEventListener("click", async () => {
+          const items = await fetchNamedWardrobeItems(entry.name);
+          const valid = (items || []).filter((it) => it && it.src && it.category).map((it) => ({ ...it, id: it.id || uid() }));
+          ensureInitialOrders(valid);
+          if (!wardrobeItems.length) {
+            await dbClearAll(); wardrobeItems = valid; activeWardrobeName = entry.name; syncTabsFromItems(); syncSubtabsFromItems(); dbPutMany(wardrobeItems);
+            clearTraySelection(); renderWardrobesBar(); renderTabs(); renderSubtabsBar(); renderTray(true);
+          } else {
+            pendingWardrobeData = valid; pendingWardrobeName = entry.name;
+            loadWardrobeTitle.textContent = `Load "${entry.name}" (${valid.length} items):`; loadWardrobeModal.classList.add("open");
+          }
+        });
+        const delBtn = document.createElement("button"); delBtn.className = "chip-del"; delBtn.textContent = "×";
+        delBtn.addEventListener("click", async (e) => { e.stopPropagation(); if (confirm(`Delete saved wardrobe "${entry.name}"?`)) await removeNamedWardrobe(entry.name); });
+        chip.appendChild(loadBtn); chip.appendChild(delBtn); wardrobesBarEl.appendChild(chip);
+      });
+    }
+
+    function renderTray(resetScroll = true) {
+      const catObj = getCategoryObj(activeCategory), currentSub = getActiveSubtab();
+      trayHintText.textContent = currentSub === ALL_SUBTAB ? catObj.hint : `Showing "${currentSub}" in ${catObj.label} — new images go here.`;
+      $("uploadFilesBtn").style.display = activeCategory === "favourites" ? "none" : "inline-block";
+      clearTabBtn.textContent = currentSub === ALL_SUBTAB ? `Clear ${catObj.label}` : `Clear "${currentSub}"`;
+
+      const items = getVisibleTrayItems();
+      const prevScroll = trayDropzone.scrollTop;
+      trayDropzone.innerHTML = "";
+
+      if (!items.length) {
+        const empty = document.createElement("div"); empty.className = "empty-msg";
+        empty.textContent = currentSub === ALL_SUBTAB ? catObj.hint : `No items in "${currentSub}" yet. Add images here, or drag/📁 an item into "${currentSub}".`;
+        trayDropzone.appendChild(empty); trayDropzone.scrollTop = 0; syncTrayBulkBar(); return;
+      }
+
+      const frag = document.createDocumentFragment();
+      items.forEach((item) => {
+        const card = document.createElement("div"); card.dataset.id = item.id;
+        card.className = "tray-item" + (selectedTrayIds.has(item.id) ? " tray-selected" : ""); card.draggable = true;
+        card.title = `${item.name || "Part"} (${item.width}×${item.height}) — Click to place | Right-click to Flip/Edit | Ctrl/Shift+Click to select multiple`;
+        const img = document.createElement("img"); img.loading = "lazy"; img.decoding = "async"; img.src = item.src;
+        card.appendChild(img);
+
+        const moveBtn = document.createElement("button"); moveBtn.className = "move-part"; moveBtn.textContent = "📁"; moveBtn.title = "Organize / Flip / Move Tab";
+        moveBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (selectedTrayIds.has(item.id) && selectedTrayIds.size > 1) openMoveToSubtabModal(wardrobeItems.filter((w) => selectedTrayIds.has(w.id)));
+          else openMoveToSubtabModal(item);
+        });
+        card.appendChild(moveBtn);
+
+        const delBtn = document.createElement("button"); delBtn.className = "delete-part"; delBtn.textContent = "×"; delBtn.title = "Delete";
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          wardrobeItems = wardrobeItems.filter((w) => w.id !== item.id);
+          selectedTrayIds.delete(item.id); dbDeleteItem(item.id); renderTray(false);
+        });
+        card.appendChild(delBtn);
+
+        card.addEventListener("contextmenu", (e) => {
+          e.preventDefault(); e.stopPropagation();
+          contextTrayTargetIds = (selectedTrayIds.has(item.id) && selectedTrayIds.size > 1) ? Array.from(selectedTrayIds) : [item.id];
+          showTrayContextMenu(e.clientX, e.clientY);
+        });
+
+        card.addEventListener("click", (e) => {
+          if (e.ctrlKey || e.metaKey) {
+            if (selectedTrayIds.has(item.id)) selectedTrayIds.delete(item.id); else selectedTrayIds.add(item.id);
+            lastTrayClickedId = item.id; updateTraySelectionVisuals(); return;
+          }
+          if (e.shiftKey) {
+            const vis = getVisibleTrayItems(), a = vis.findIndex((i) => i.id === lastTrayClickedId), b = vis.findIndex((i) => i.id === item.id);
+            if (a !== -1 && b !== -1) { for (let k = Math.min(a, b); k <= Math.max(a, b); k++) selectedTrayIds.add(vis[k].id); }
+            else selectedTrayIds.add(item.id);
+            lastTrayClickedId = item.id; updateTraySelectionVisuals(); return;
+          }
+          if (traySelectMode) {
+            if (selectedTrayIds.has(item.id)) selectedTrayIds.delete(item.id); else selectedTrayIds.add(item.id);
+            lastTrayClickedId = item.id; updateTraySelectionVisuals(); return;
+          }
+          lastTrayClickedId = item.id;
+          addPlacedItem(item, (canvasW - item.width) / 2, (canvasH - item.height) / 2);
+        });
+
+        card.addEventListener("dragstart", (e) => {
+          draggedTrayItemId = item.id; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "copyMove";
+          e.dataTransfer.setData("application/x-doll-part", JSON.stringify(item));
+          e.dataTransfer.setData("application/x-tray-reorder", item.id);
+        });
+        card.addEventListener("dragend", () => { draggedTrayItemId = null; card.classList.remove("dragging"); clearDropMarkers(trayDropzone); clearDropMarkers(categoryTabsEl); clearDropMarkers(subtabsBarEl); });
+        card.addEventListener("dragover", (e) => {
+          if (!draggedTrayItemId || draggedTrayItemId === item.id) return;
+          e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = "move"; clearDropMarkers(trayDropzone);
+          const r = card.getBoundingClientRect(); card.classList.add(e.clientX < r.left + r.width / 2 ? "drop-before" : "drop-after");
+        });
+        card.addEventListener("dragleave", () => card.classList.remove("drop-before", "drop-after"));
+        card.addEventListener("drop", (e) => {
+          if (!draggedTrayItemId || draggedTrayItemId === item.id) return;
+          e.preventDefault(); e.stopPropagation();
+          const r = card.getBoundingClientRect(), before = e.clientX < r.left + r.width / 2, fromId = draggedTrayItemId;
+          draggedTrayItemId = null; clearDropMarkers(trayDropzone); reorderWardrobeItem(fromId, item.id, before);
+        });
+        frag.appendChild(card);
+      });
+      trayDropzone.appendChild(frag);
+      trayDropzone.scrollTop = resetScroll ? 0 : prevScroll;
+      syncTrayBulkBar();
+    }
+
+    async function addFilesToCategory(files, targetCat) {
+      if (targetCat === "favourites") return;
+      const activeSub = getActiveSubtab(targetCat), added = []; let nextOrd = nextAppendOrder();
+      for (const file of files) {
+        if (!file.type.startsWith("image/")) continue;
+        try {
+          const src = await fileToDataURL(file), meta = await loadImageMeta(src);
+          const entry = { id: uid(), category: targetCat, name: file.name, src, width: meta.width, height: meta.height, order: nextOrd };
+          nextOrd += 1000; if (activeSub !== ALL_SUBTAB) entry.subtab = activeSub;
+          wardrobeItems.push(entry); added.push(entry);
+        } catch (err) { console.error(err); }
+      }
+      if (added.length) dbPutMany(added);
+      renderTray(false);
+    }
+    $("uploadFilesBtn").addEventListener("click", () => hiddenFileInput.click());
+    hiddenFileInput.addEventListener("change", async (e) => { await addFilesToCategory(e.target.files, activeCategory); hiddenFileInput.value = ""; });
+
+    trayDropzone.addEventListener("dragover", (e) => {
+      if (draggedTrayItemId) {
+        e.preventDefault(); const r = trayDropzone.getBoundingClientRect();
+        if (e.clientY < r.top + 42) trayDropzone.scrollTop -= 14; else if (e.clientY > r.bottom - 42) trayDropzone.scrollTop += 14;
+        return;
+      }
+      if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); trayDropzone.classList.add("drag-over"); }
+    });
+    trayDropzone.addEventListener("dragleave", () => trayDropzone.classList.remove("drag-over"));
+    trayDropzone.addEventListener("drop", async (e) => {
+      trayDropzone.classList.remove("drag-over");
+      if (draggedTrayItemId) { clearDropMarkers(trayDropzone); draggedTrayItemId = null; return; }
+      const files = Array.from(e.dataTransfer.files || []); if (!files.length) return;
+      e.preventDefault();
+      const jsonFile = files.find((f) => f.name.toLowerCase().endsWith(".json"));
+      if (jsonFile) { await promptLoadWardrobeFile(jsonFile); return; }
+      const fallbackCat = tabOrder.includes("stuff") ? "stuff" : (tabOrder.find((id) => id !== "favourites") || tabOrder[0]);
+      const target = activeCategory === "favourites" ? fallbackCat : activeCategory;
+      if (activeCategory === "favourites") { activeCategory = fallbackCat; renderTabs(); renderSubtabsBar(); }
+      await addFilesToCategory(files, target);
+    });
+
+    // --- Placed Canvas Items ---
+    function syncSelectedBar() {
+      const selectedList = getSelectedItems();
+      selectedBar.classList.toggle("open", selectedList.length > 0);
+      if (!selectedList.length) return;
+      selectedBarLabel.textContent = selectedList.length === 1 ? "Selected Item:" : `Selected Items (${selectedList.length}):`;
+      selectedPaintBtn.disabled = selectedList.length !== 1;
+      ctxEditPaintBtn.disabled = selectedList.length !== 1;
+      const primary = placedItems.find((i) => i.uid === selectedUid) || selectedList[selectedList.length - 1];
+      let deg = Math.round(primary.rotation % 360);
+      if (deg > 180) deg -= 360; if (deg < -180) deg += 360;
+      selectedRotateSlider.value = deg; selectedRotateVal.textContent = deg + "°";
+    }
+    function applyItemTransformStyle(el, item) {
+      el.style.transform = `rotate(${item.rotation}deg) scaleX(${item.flipH ? -1 : 1}) scaleY(${item.flipV ? -1 : 1})`;
+    }
+
+    let sliderCommitTimer = null;
+    selectedRotateSlider.addEventListener("input", () => {
+      const targets = getSelectedItems(); if (!targets.length) return;
+      const deg = Number(selectedRotateSlider.value); selectedRotateVal.textContent = deg + "°";
+      targets.forEach((item) => {
+        item.rotation = deg;
+        const el = dollCanvas.querySelector(`.placed-item[data-uid="${item.uid}"]`);
+        if (el) applyItemTransformStyle(el, item);
+      });
+      clearTimeout(sliderCommitTimer); sliderCommitTimer = setTimeout(() => pushDollHistory(), 180);
+    });
+    $("selectedRotateResetBtn").addEventListener("click", () => {
+      const targets = getSelectedItems(); if (!targets.length) return;
+      let changed = false;
+      targets.forEach((item) => {
+        if (item.rotation !== 0) {
+          item.rotation = 0; changed = true;
+          const el = dollCanvas.querySelector(`.placed-item[data-uid="${item.uid}"]`);
+          if (el) applyItemTransformStyle(el, item);
+        }
+      });
+      syncSelectedBar(); if (changed) pushDollHistory();
+    });
+
+    function addPlacedItem(part, x, y) {
+      const placed = { uid: uid(), src: part.src, name: part.name || "Part", x: Math.round(x), y: Math.round(y), w: part.width, h: part.height, scale: 1, flipH: false, flipV: false, rotation: 0 };
+      placedItems.push(placed); setSingleSelection(placed.uid); renderCanvas(); pushDollHistory();
+    }
+    function updateSelectedVisuals() {
+      const multi = selectedUids.size > 1;
+      dollCanvas.querySelectorAll(".placed-item").forEach((n) => {
+        const isSel = selectedUids.has(n.dataset.uid);
+        n.classList.toggle("selected", isSel); n.classList.toggle("multi-selected", isSel && multi);
+      });
+      syncSelectedBar();
+    }
+
+    function renderCanvas() {
+      dollCanvas.innerHTML = "";
+      const multi = selectedUids.size > 1;
+      placedItems.forEach((item) => {
+        const isSel = selectedUids.has(item.uid), el = document.createElement("div");
+        el.dataset.uid = item.uid;
+        el.className = "placed-item" + (isSel ? " selected" : "") + (isSel && multi ? " multi-selected" : "");
+        el.style.left = item.x + "px"; el.style.top = item.y + "px";
+        el.style.width = Math.round(item.w * item.scale) + "px"; el.style.height = Math.round(item.h * item.scale) + "px";
+        applyItemTransformStyle(el, item);
+
+        const img = document.createElement("img"); img.src = item.src; el.appendChild(img);
+        const resizeHandle = document.createElement("div"); resizeHandle.className = "resize-handle"; el.appendChild(resizeHandle);
+        const rotateHandle = document.createElement("div"); rotateHandle.className = "rotate-handle"; rotateHandle.title = "Drag to rotate (Shift snaps 15°)"; el.appendChild(rotateHandle);
+
+        el.addEventListener("pointerdown", (e) => {
+          if (e.button === 2) return;
+          e.stopPropagation(); hideContextMenu();
+          if (e.target === resizeHandle || e.target === rotateHandle) {
+            setSingleSelection(item.uid); updateSelectedVisuals();
+            if (e.target === resizeHandle) startResize(e, item, el); else startRotate(e, item, el);
+            return;
+          }
+          const addMod = e.ctrlKey || e.metaKey || e.shiftKey || multiSelectMode;
+          if (addMod) {
+            toggleSelection(item.uid); updateSelectedVisuals();
+            if (selectedUids.has(item.uid)) startMove(e, item, false);
+          } else {
+            const wasAlreadyInMulti = selectedUids.has(item.uid) && selectedUids.size > 1;
+            if (!wasAlreadyInMulti) { setSingleSelection(item.uid); updateSelectedVisuals(); }
+            else { selectedUid = item.uid; syncSelectedBar(); }
+            startMove(e, item, wasAlreadyInMulti);
+          }
+        });
+        el.addEventListener("contextmenu", (e) => {
+          e.preventDefault(); e.stopPropagation();
+          if (!selectedUids.has(item.uid)) setSingleSelection(item.uid); else selectedUid = item.uid;
+          contextTargetUid = item.uid; updateSelectedVisuals(); showContextMenu(e.clientX, e.clientY);
+        });
+        dollCanvas.appendChild(el);
+      });
+      syncSelectedBar();
+    }
+
+    function startMove(startEvent, clickedItem, collapseOnTap) {
+      const sx = startEvent.clientX, sy = startEvent.clientY;
+      const targets = getSelectedItems().map((it) => ({ item: it, ox: it.x, oy: it.y, el: dollCanvas.querySelector(`.placed-item[data-uid="${it.uid}"]`) }));
+      let moved = false;
+      function onMove(ev) {
+        const dx = Math.round((ev.clientX - sx) / canvasZoom), dy = Math.round((ev.clientY - sy) / canvasZoom);
+        if (dx !== 0 || dy !== 0) moved = true;
+        targets.forEach((t) => { t.item.x = t.ox + dx; t.item.y = t.oy + dy; if (t.el) { t.el.style.left = t.item.x + "px"; t.el.style.top = t.item.y + "px"; } });
+      }
+      function onUp() {
+        window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp);
+        if (moved) pushDollHistory(); else if (collapseOnTap) { setSingleSelection(clickedItem.uid); updateSelectedVisuals(); }
+      }
+      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
+    }
+
+    function startResize(startEvent, item, el) {
+      const sx = startEvent.clientX, ow = item.w * item.scale, startScale = item.scale; let resized = false;
+      function onMove(ev) {
+        item.scale = Math.max(16, ow + (ev.clientX - sx) / canvasZoom) / item.w;
+        if (Math.abs(item.scale - startScale) > 0.001) resized = true;
+        el.style.width = Math.round(item.w * item.scale) + "px"; el.style.height = Math.round(item.h * item.scale) + "px";
+      }
+      function onUp() { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); if (resized) pushDollHistory(); }
+      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
+    }
+
+    function startRotate(startEvent, item, el) {
+      const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, startRot = item.rotation; let rotated = false;
+      function onMove(ev) {
+        let deg = Math.round(Math.atan2(ev.clientY - cy, ev.clientX - cx) * (180 / Math.PI) + 90);
+        while (deg > 180) deg -= 360; while (deg < -180) deg += 360;
+        if (ev.shiftKey) deg = Math.round(deg / 15) * 15;
+        if (deg !== item.rotation) rotated = true;
+        item.rotation = deg; applyItemTransformStyle(el, item); syncSelectedBar();
+      }
+      function onUp() { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); if (rotated && item.rotation !== startRot) pushDollHistory(); }
+      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
+    }
+
+    dollCanvas.addEventListener("dragover", (e) => e.preventDefault());
+    dollCanvas.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const raw = e.dataTransfer.getData("application/x-doll-part"); if (!raw) return;
+      const part = JSON.parse(raw), rect = dollCanvas.getBoundingClientRect();
+      addPlacedItem(part, (e.clientX - rect.left) / canvasZoom - part.width / 2, (e.clientY - rect.top) / canvasZoom - part.height / 2);
+    });
+    dollCanvas.addEventListener("pointerdown", () => { clearSelectionState(); updateSelectedVisuals(); hideContextMenu(); });
+
+    function applyItemAction(targetUid, action) {
+      const targets = selectedUids.size ? getSelectedItems() : placedItems.filter((i) => i.uid === targetUid);
+      if (!targets.length) return;
+      let mutated = false;
+      if (action === "flipH") { targets.forEach((it) => { it.flipH = !it.flipH; }); mutated = true; }
+      else if (action === "flipV") { targets.forEach((it) => { it.flipV = !it.flipV; }); mutated = true; }
+      else if (action === "rotate90") { targets.forEach((it) => { it.rotation = (it.rotation + 90) % 360; }); mutated = true; }
+      else if (action === "copy") {
+        const clones = targets.map((it) => ({ ...it, uid: uid(), x: it.x + 16, y: it.y + 16 }));
+        placedItems.push(...clones); selectedUids = new Set(clones.map((c) => c.uid));
+        selectedUid = clones.length ? clones[clones.length - 1].uid : null; mutated = true;
+      } else if (action === "sendBack") {
+        const selSet = new Set(targets.map((t) => t.uid));
+        placedItems = [...placedItems.filter((it) => selSet.has(it.uid)), ...placedItems.filter((it) => !selSet.has(it.uid))]; mutated = true;
+      } else if (action === "bringFront") {
+        const selSet = new Set(targets.map((t) => t.uid));
+        placedItems = [...placedItems.filter((it) => !selSet.has(it.uid)), ...placedItems.filter((it) => selSet.has(it.uid))]; mutated = true;
+      } else if (action === "favourite") {
+        if (deletedDefaultTabs.includes("favourites")) {
+          deletedDefaultTabs = deletedDefaultTabs.filter((id) => id !== "favourites");
+          if (!tabOrder.includes("favourites")) tabOrder.push("favourites");
+          saveCustomTabsStorage(); saveTabOrder(); renderTabs();
+        }
+        let addedFav = false;
+        targets.forEach((it) => {
+          if (!wardrobeItems.some((w) => w.category === "favourites" && w.src === it.src)) {
+            const fav = { id: uid(), category: "favourites", name: it.name || "Favourite", src: it.src, width: it.w, height: it.h, order: nextAppendOrder() };
+            wardrobeItems.push(fav); dbPutItem(fav); addedFav = true;
+          }
+        });
+        if (addedFav && activeCategory === "favourites") renderTray(false);
+      } else if (action === "editPaint") {
+        if (targets.length === 1) openSrcInPaintStudio(targets[0].src); return;
+      } else if (action === "remove") {
+        const selSet = new Set(targets.map((t) => t.uid));
+        placedItems = placedItems.filter((it) => !selSet.has(it.uid)); clearSelectionState(); mutated = true;
+      }
+      renderCanvas(); if (mutated) pushDollHistory();
+    }
+
+    selectedBar.addEventListener("click", (e) => { const btn = e.target.closest("button[data-sel]"); if (btn && selectedUids.size) applyItemAction(selectedUid, btn.dataset.sel); });
+    function showContextMenu(x, y) {
+      trayContextMenu.style.display = "none"; contextMenu.style.display = "block";
+      contextMenu.style.left = Math.min(x, window.innerWidth - contextMenu.offsetWidth - 6) + "px";
+      contextMenu.style.top = Math.min(y, window.innerHeight - contextMenu.offsetHeight - 6) + "px";
+    }
+    function showTrayContextMenu(x, y) {
+      contextMenu.style.display = "none"; trayCtxEditPaintBtn.disabled = contextTrayTargetIds.length !== 1; trayContextMenu.style.display = "block";
+      trayContextMenu.style.left = Math.min(x, window.innerWidth - trayContextMenu.offsetWidth - 6) + "px";
+      trayContextMenu.style.top = Math.min(y, window.innerHeight - trayContextMenu.offsetHeight - 6) + "px";
+    }
+    function hideContextMenu() { contextMenu.style.display = "none"; trayContextMenu.style.display = "none"; }
+    window.addEventListener("click", (e) => { if (!contextMenu.contains(e.target) && !trayContextMenu.contains(e.target)) hideContextMenu(); });
+    contextMenu.addEventListener("click", (e) => { const btn = e.target.closest("button[data-action]"); if (!btn || !contextTargetUid) return; hideContextMenu(); applyItemAction(contextTargetUid, btn.dataset.action); });
+    trayContextMenu.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-tray-action]"); if (!btn || !contextTrayTargetIds.length) return;
+      const action = btn.dataset.trayAction, idSet = new Set(contextTrayTargetIds), targets = wardrobeItems.filter((w) => idSet.has(w.id));
+      hideContextMenu(); if (!targets.length) return;
+      if (action === "flipH") await flipTrayItems(targets, true, false);
+      else if (action === "flipV") await flipTrayItems(targets, false, true);
+      else if (action === "editPaint") { if (targets.length === 1) openSrcInPaintStudio(targets[0].src); }
+      else if (action === "organize") openMoveToSubtabModal(targets.length === 1 ? targets[0] : targets);
+      else if (action === "remove") {
+        if (targets.length === 1 || confirm(`Delete ${targets.length} selected asset(s) from your wardrobe?`)) {
+          wardrobeItems = wardrobeItems.filter((w) => !idSet.has(w.id));
+          targets.forEach((t) => selectedTrayIds.delete(t.id)); dbDeleteMany(Array.from(idSet)); renderTray(false);
+        }
+      }
+    });
+    $("clearCanvasBtn").addEventListener("click", () => { if (placedItems.length && confirm("Remove all items from the canvas?")) { placedItems = []; clearSelectionState(); renderCanvas(); pushDollHistory(); } });
+
+    $("openDownloadBtn").addEventListener("click", () => downloadModal.classList.add("open"));
+    $("dlCancelBtn").addEventListener("click", () => downloadModal.classList.remove("open"));
+    async function exportDollPNG(withBackground) {
+      const out = document.createElement("canvas"); out.width = canvasW; out.height = canvasH;
+      const ctx = out.getContext("2d"); ctx.imageSmoothingEnabled = !pixelatedToggle.checked;
+      if (withBackground) { ctx.fillStyle = canvasColorPicker.value; ctx.fillRect(0, 0, canvasW, canvasH); }
+      for (const item of placedItems) {
+        const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = item.src; });
+        const w = item.w * item.scale, h = item.h * item.scale;
+        ctx.save(); ctx.translate(item.x + w / 2, item.y + h / 2); ctx.rotate((item.rotation * Math.PI) / 180);
+        ctx.scale(item.flipH ? -1 : 1, item.flipV ? -1 : 1); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
+      }
+      await triggerPngSave(out.toDataURL("image/png"), "my-doll.png"); downloadModal.classList.remove("open");
+    }
+    $("dlWithBgBtn").addEventListener("click", () => exportDollPNG(true));
+    $("dlTransparentBtn").addEventListener("click", () => exportDollPNG(false));
+
+    $("exportWardrobeBtn").addEventListener("click", () => { saveWardrobeNameInput.value = activeWardrobeName || ""; saveWardrobeModal.classList.add("open"); setTimeout(() => saveWardrobeNameInput.focus(), 40); });
+    $("saveToBarBtn").addEventListener("click", async () => {
+      const name = saveWardrobeNameInput.value.trim(); if (!name) { alert("Please enter a name."); saveWardrobeNameInput.focus(); return; }
+      activeWardrobeName = name; await saveNamedWardrobe(name, wardrobeItems); saveWardrobeModal.classList.remove("open");
+    });
+    saveWardrobeNameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") $("saveToBarBtn").click(); if (e.key === "Escape") saveWardrobeModal.classList.remove("open"); });
+    $("saveToFileBtn").addEventListener("click", async () => {
+      const name = saveWardrobeNameInput.value.trim() || "my-wardrobe", payload = JSON.stringify({ version: 2, name, subtabs: customSubtabs, items: wardrobeItems });
+      if (hasCapFs()) { try { await saveAndroidFile(`${name}.json`, payload, false); } catch (err) { alert("Error: " + err.message); } }
+      else if (hasPyApi()) await window.pywebview.api.save_json(payload, `${name}.json`);
+      else { const b = new Blob([payload], { type: "application/json" }), u = URL.createObjectURL(b), a = document.createElement("a"); a.href = u; a.download = `${name}.json`; a.click(); URL.revokeObjectURL(u); }
+      saveWardrobeModal.classList.remove("open");
+    });
+    $("saveWardrobeCancelBtn").addEventListener("click", () => saveWardrobeModal.classList.remove("open"));
+    $("importWardrobeBtn").addEventListener("click", () => hiddenImportInput.click());
+
+    async function promptLoadWardrobeFile(file) {
+      try {
+        const parsed = JSON.parse(await file.text()), list = Array.isArray(parsed) ? parsed : parsed?.items;
+        if (!Array.isArray(list)) throw new Error("Invalid wardrobe file");
+        if (!Array.isArray(parsed) && parsed?.subtabs && typeof parsed.subtabs === "object") {
+          for (const [cat, subs] of Object.entries(parsed.subtabs)) if (Array.isArray(subs)) customSubtabs[cat] = Array.from(new Set([...(customSubtabs[cat] || []), ...subs]));
+          saveSubtabsStorage();
+        }
+        const valid = list.filter((e) => e && e.src && e.category).map((e) => ({ ...e, id: e.id || uid() }));
+        ensureInitialOrders(valid);
+        const fileName = (!Array.isArray(parsed) && parsed?.name) || file.name.replace(/\.json$/i, "");
+        pendingWardrobeData = valid; pendingWardrobeName = fileName;
+        loadWardrobeTitle.textContent = `Load "${fileName}" (${valid.length} items):`; loadWardrobeModal.classList.add("open");
+      } catch (err) { alert("Could not load wardrobe: " + err.message); }
+    }
+    hiddenImportInput.addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) await promptLoadWardrobeFile(f); hiddenImportInput.value = ""; });
+    $("loadReplaceBtn").addEventListener("click", async () => {
+      if (!pendingWardrobeData) return; await dbClearAll();
+      wardrobeItems = pendingWardrobeData; activeWardrobeName = pendingWardrobeName; syncTabsFromItems(); syncSubtabsFromItems(); dbPutMany(wardrobeItems);
+      pendingWardrobeData = null; pendingWardrobeName = null; loadWardrobeModal.classList.remove("open");
+      clearTraySelection(); renderWardrobesBar(); renderTabs(); renderSubtabsBar(); renderTray(true);
+      if (typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs();
+    });
+    $("loadMergeBtn").addEventListener("click", async () => {
+      if (!pendingWardrobeData) return; const added = []; let nextOrd = nextAppendOrder();
+      for (const e of pendingWardrobeData) if (!wardrobeItems.some((w) => w.id === e.id)) { e.order = nextOrd; nextOrd += 1000; wardrobeItems.push(e); added.push(e); }
+      syncTabsFromItems(); syncSubtabsFromItems(); if (added.length) dbPutMany(added);
+      pendingWardrobeData = null; pendingWardrobeName = null; loadWardrobeModal.classList.remove("open");
+      renderTabs(); renderSubtabsBar(); renderTray(false);
+      if (typeof refreshPaintCategoryAndSubtabs === "function") refreshPaintCategoryAndSubtabs();
+    });
+    $("loadCancelBtn").addEventListener("click", () => { pendingWardrobeData = null; pendingWardrobeName = null; loadWardrobeModal.classList.remove("open"); });
+
+    clearTabBtn.addEventListener("click", () => {
+      const catObj = getCategoryObj(activeCategory), currentSub = getActiveSubtab();
+      const targets = wardrobeItems.filter((it) => it.category === activeCategory && (currentSub === ALL_SUBTAB || it.subtab === currentSub));
+      if (!targets.length) return;
+      const lbl = currentSub === ALL_SUBTAB ? catObj.label : `${catObj.label} → ${currentSub}`;
+      if (confirm(`Delete ALL ${targets.length} items in "${lbl}"? (Other tabs and saved wardrobes stay safe.)`)) {
+        const ids = new Set(targets.map((t) => t.id)); wardrobeItems = wardrobeItems.filter((w) => !ids.has(w.id));
+        dbDeleteMany(Array.from(ids)); clearTraySelection(); renderTray(true);
+      }
+    });
+    $("clearWardrobeBtn").addEventListener("click", async () => {
+      if (wardrobeItems.length && confirm("Clear ALL items across ALL tabs? (Saved wardrobes in the Wardrobes bar stay safe.)")) {
+        await dbClearAll(); wardrobeItems = []; activeWardrobeName = null; await syncPyWardrobe(); clearTraySelection(); renderWardrobesBar(); renderTray(true);
+      }
+    });
+
+    /* ================= FULL MINI PAINT.NET STUDIO ================= */
+    const PAINT_SWATCHES = [
+      "#000000", "#2d2d2d", "#7f7f7f", "#ffffff", "#ff0000", "#ff48c4", "#9e1b80", "#ff8ce2",
+      "#800020", "#ff6a00", "#ffd800", "#00ff88", "#00b7ff", "#3a4bff", "#7b2cbf", "#ffe0bd"
+    ];
+    let paintW = 180, paintH = 260, paintZoom = 2, paintTool = "pencil", paintSize = 2, paintBrushOpacity = 1, paintTolerance = 10;
+    let paintLayers = [], activeLayerId = null, paintHistory = [], paintHistoryIdx = -1, paintLayerCounter = 1;
+    let rectSel = null, wandSel = null, floatingSel = null, paintClipboard = null;
+    let isPainting = false, isPanning = false, isMovingSel = false, isResizingMove = false, spaceHeld = false;
+    let shapeStart = null, lastPt = null, lassoPts = [], panStart = null, moveStart = null, resizeStart = null;
+    let recolorBackup = null;
+
+    const paintDisplayCanvas = $("paintDisplayCanvas"), paintDisplayCtx = paintDisplayCanvas.getContext("2d");
+    const paintPreviewCanvas = document.createElement("canvas"), paintPreviewCtx = paintPreviewCanvas.getContext("2d");
+    const paintViewport = $("paintViewport"), paintStage = $("paintStage"), paintGridOverlay = $("paintGridOverlay");
+    const paintRectMarquee = $("paintRectMarquee"), paintMoveBox = $("paintMoveBox"), paintMoveResizeHandle = $("paintMoveResizeHandle");
+    const paintCopyBtn = $("paintCopyBtn"), paintPasteBtn = $("paintPasteBtn"), paintInvSelBtn = $("paintInvSelBtn");
+    const paintDelSelBtn = $("paintDelSelBtn"), paintCropSelBtn = $("paintCropSelBtn"), paintDeselectBtn = $("paintDeselectBtn");
+    const paintPrimaryColor = $("paintPrimaryColor"), paintSecondaryColor = $("paintSecondaryColor");
+    const paintSizeInput = $("paintSizeInput"), paintSizeLabel = $("paintSizeLabel");
+    const paintBrushOpacityInput = $("paintBrushOpacityInput"), paintBrushOpacityLabel = $("paintBrushOpacityLabel");
+    const paintTolInput = $("paintTolInput"), paintTolLabel = $("paintTolLabel");
+    const paintGlobalMode = $("paintGlobalMode"), paintSoftEdge = $("paintSoftEdge"), paintMirrorX = $("paintMirrorX"), paintGridToggle = $("paintGridToggle");
+    const paintLayersList = $("paintLayersList"), layerOpacityInput = $("layerOpacityInput"), layerOpacityLabel = $("layerOpacityLabel");
+    const paintWidthInput = $("paintWidthInput"), paintHeightInput = $("paintHeightInput"), paintZoomResetBtn = $("paintZoomResetBtn");
+    const paintStatusSize = $("paintStatusSize"), paintStatusCursor = $("paintStatusCursor"), paintStatusSel = $("paintStatusSel");
+    const paintTargetCategory = $("paintTargetCategory"), paintTargetSubtab = $("paintTargetSubtab"), paintAutoTrim = $("paintAutoTrim"), paintImportFileInput = $("paintImportFileInput");
+    const recolorHueInput = $("recolorHueInput"), recolorHueVal = $("recolorHueVal");
+    const recolorSatInput = $("recolorSatInput"), recolorSatVal = $("recolorSatVal");
+    const recolorLightInput = $("recolorLightInput"), recolorLightVal = $("recolorLightVal");
+
+    function refreshPaintSubtabDropdown(preferredSubtab = null) {
+      const cat = paintTargetCategory.value || tabOrder[0] || "stuff", subs = customSubtabs[cat] || [];
+      paintTargetSubtab.innerHTML = "";
+      const allOpt = document.createElement("option"); allOpt.value = ALL_SUBTAB; allOpt.textContent = "All (None)";
+      paintTargetSubtab.appendChild(allOpt);
+      subs.forEach((subName) => { const o = document.createElement("option"); o.value = subName; o.textContent = subName; paintTargetSubtab.appendChild(o); });
+      paintTargetSubtab.value = (preferredSubtab && (preferredSubtab === ALL_SUBTAB || subs.includes(preferredSubtab))) ? preferredSubtab : getActiveSubtab(cat);
+    }
+    function refreshPaintCategoryAndSubtabs(preferredCat = null, preferredSub = null) {
+      const prevCat = preferredCat || paintTargetCategory.value || activeCategory || tabOrder[0] || "tops";
+      const prevSub = preferredSub || paintTargetSubtab.value || null;
+      paintTargetCategory.innerHTML = "";
+      tabOrder.filter((cid) => cid !== "favourites").forEach((cid) => {
+        const cat = getCategoryObj(cid), opt = document.createElement("option");
+        opt.value = cat.id; opt.textContent = cat.label; paintTargetCategory.appendChild(opt);
+      });
+      if (Array.from(paintTargetCategory.options).some((o) => o.value === prevCat)) paintTargetCategory.value = prevCat;
+      else if (paintTargetCategory.options.length) paintTargetCategory.value = paintTargetCategory.options[0].value;
+      refreshPaintSubtabDropdown(prevSub);
+    }
+    paintTargetCategory.addEventListener("change", () => refreshPaintSubtabDropdown());
+
+    function createOffscreenLayer(name, w = paintW, h = paintH) { const c = document.createElement("canvas"); c.width = w; c.height = h; return { id: uid(), name, visible: true, opacity: 1, canvas: c }; }
+    function getActiveLayer() { return paintLayers.find((l) => l.id === activeLayerId) || paintLayers[0]; }
+
+    function updatePaintCursor() {
+      if (isPanning) { paintDisplayCanvas.style.cursor = "grabbing"; return; }
+      if (paintTool === "hand" || spaceHeld) { paintDisplayCanvas.style.cursor = "grab"; return; }
+      if (paintTool === "move") { paintDisplayCanvas.style.cursor = "move"; return; }
+      paintDisplayCanvas.style.cursor = "crosshair";
+    }
+    function updateGridOverlay() {
+      const show = paintGridToggle.checked && paintZoom >= 4;
+      paintGridOverlay.style.display = show ? "block" : "none";
+      if (show) {
+        paintGridOverlay.style.backgroundImage = "linear-gradient(to right, rgba(255,255,255,0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.22) 1px, transparent 1px)";
+        paintGridOverlay.style.backgroundSize = `${paintZoom}px ${paintZoom}px`;
+      }
+    }
+
+    function cancelRecolorPreview() {
+      if (!recolorBackup) return;
+      if (recolorBackup.isFloating && floatingSel) floatingSel.canvas.getContext("2d").putImageData(recolorBackup.imgData, 0, 0);
+      else { const l = paintLayers.find((x) => x.id === recolorBackup.layerId); if (l) l.canvas.getContext("2d").putImageData(recolorBackup.imgData, 0, 0); }
+      recolorBackup = null;
+      recolorHueInput.value = 0; recolorHueVal.textContent = "0°";
+      recolorSatInput.value = 0; recolorSatVal.textContent = "0%";
+      recolorLightInput.value = 0; recolorLightVal.textContent = "0%";
+      renderPaintComposite();
+    }
+
+    function clearSelection() {
+      cancelRecolorPreview(); rectSel = null; wandSel = null;
+      paintPreviewCtx.clearRect(0, 0, paintW, paintH); updateSelectionUI(); renderPaintComposite();
+    }
+
+    function commitFloatingSelection(recordHistory = true) {
+      if (!floatingSel) return;
+      cancelRecolorPreview();
+      const target = paintLayers.find((l) => l.id === floatingSel.layerId) || getActiveLayer();
+      if (target) {
+        const ctx = target.canvas.getContext("2d"); ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(floatingSel.canvas, Math.round(floatingSel.x), Math.round(floatingSel.y), Math.max(1, Math.round(floatingSel.w)), Math.max(1, Math.round(floatingSel.h)));
+        ctx.restore();
+      }
+      floatingSel = null; updateSelectionUI(); renderPaintComposite();
+      if (recordHistory) pushPaintHistory();
+    }
+
+    function liftToFloatingSelection(forceWholeLayer = false) {
+      if (floatingSel) return true;
+      const layer = getActiveLayer(); if (!layer) return false;
+      cancelRecolorPreview();
+      const lctx = layer.canvas.getContext("2d");
+      let sx = 0, sy = 0, sw = 0, sh = 0, mask = null;
+
+      if (rectSel && rectSel.w > 0 && rectSel.h > 0) { sx = rectSel.x; sy = rectSel.y; sw = rectSel.w; sh = rectSel.h; }
+      else if (wandSel && wandSel.mask) {
+        let minX = paintW, minY = paintH, maxX = -1, maxY = -1;
+        for (let y = 0; y < paintH; y++) for (let x = 0; x < paintW; x++) if (wandSel.mask[y * paintW + x]) {
+          if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+        }
+        if (maxX < minX || maxY < minY) return false;
+        sx = minX; sy = minY; sw = maxX - minX + 1; sh = maxY - minY + 1; mask = wandSel.mask;
+      } else if (forceWholeLayer) {
+        const d = lctx.getImageData(0, 0, paintW, paintH).data;
+        let minX = paintW, minY = paintH, maxX = -1, maxY = -1;
+        for (let y = 0; y < paintH; y++) for (let x = 0; x < paintW; x++) if (d[(y * paintW + x) * 4 + 3] > 0) {
+          if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+        }
+        if (maxX < minX || maxY < minY) return false;
+        sx = minX; sy = minY; sw = maxX - minX + 1; sh = maxY - minY + 1;
+      } else return false;
+
+      const c = document.createElement("canvas"); c.width = sw; c.height = sh; const cctx = c.getContext("2d");
+      if (mask) {
+        const srcData = lctx.getImageData(sx, sy, sw, sh), dstData = cctx.createImageData(sw, sh);
+        for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (mask[(sy + y) * paintW + (sx + x)]) {
+          const i = (y * sw + x) * 4;
+          dstData.data[i] = srcData.data[i]; dstData.data[i + 1] = srcData.data[i + 1];
+          dstData.data[i + 2] = srcData.data[i + 2]; dstData.data[i + 3] = srcData.data[i + 3];
+          srcData.data[i] = 0; srcData.data[i + 1] = 0; srcData.data[i + 2] = 0; srcData.data[i + 3] = 0;
+        }
+        cctx.putImageData(dstData, 0, 0); lctx.putImageData(srcData, sx, sy);
+      } else {
+        cctx.drawImage(layer.canvas, sx, sy, sw, sh, 0, 0, sw, sh); lctx.clearRect(sx, sy, sw, sh);
+      }
+      rectSel = null; wandSel = null;
+      floatingSel = { canvas: c, x: sx, y: sy, w: sw, h: sh, origW: sw, origH: sh, layerId: layer.id };
+      updateSelectionUI(); renderPaintComposite(); pushPaintHistory();
+      return true;
+    }
+
+    function updateSelectionUI() {
+      const hasSel = !!(rectSel || wandSel || floatingSel);
+      paintDelSelBtn.disabled = !hasSel; paintCropSelBtn.disabled = !hasSel; paintDeselectBtn.disabled = !hasSel;
+      if (floatingSel) {
+        paintRectMarquee.style.display = "none"; paintMoveBox.style.display = "block";
+        paintMoveBox.style.left = Math.round(floatingSel.x * paintZoom) + "px"; paintMoveBox.style.top = Math.round(floatingSel.y * paintZoom) + "px";
+        paintMoveBox.style.width = Math.max(1, Math.round(floatingSel.w * paintZoom)) + "px"; paintMoveBox.style.height = Math.max(1, Math.round(floatingSel.h * paintZoom)) + "px";
+        paintStatusSel.textContent = `Moving: ${Math.round(floatingSel.w)} × ${Math.round(floatingSel.h)} at (${Math.round(floatingSel.x)}, ${Math.round(floatingSel.y)})`;
+      } else {
+        paintMoveBox.style.display = "none";
+        if (rectSel && rectSel.w > 0 && rectSel.h > 0) {
+          paintRectMarquee.style.display = "block";
+          paintRectMarquee.style.left = (rectSel.x * paintZoom) + "px"; paintRectMarquee.style.top = (rectSel.y * paintZoom) + "px";
+          paintRectMarquee.style.width = (rectSel.w * paintZoom) + "px"; paintRectMarquee.style.height = (rectSel.h * paintZoom) + "px";
+          paintStatusSel.textContent = `Selection: ${rectSel.w} × ${rectSel.h}`;
+        } else {
+          paintRectMarquee.style.display = "none";
+          if (wandSel) { let c = 0; for (let i = 0; i < wandSel.mask.length; i++) if (wandSel.mask[i]) c++; paintStatusSel.textContent = `Selection: ${c} px`; }
+          else paintStatusSel.textContent = "Selection: None";
+        }
+      }
+    }
+
+    function applyPaintViewportSize() {
+      paintDisplayCanvas.width = paintW; paintDisplayCanvas.height = paintH; paintPreviewCanvas.width = paintW; paintPreviewCanvas.height = paintH;
+      const dw = Math.round(paintW * paintZoom), dh = Math.round(paintH * paintZoom);
+      paintDisplayCanvas.style.width = dw + "px"; paintDisplayCanvas.style.height = dh + "px";
+      paintStage.style.width = dw + "px"; paintStage.style.height = dh + "px";
+      paintZoomResetBtn.textContent = Math.round(paintZoom * 100) + "%";
+      paintStatusSize.textContent = `Canvas: ${paintW} × ${paintH}`;
+      updateGridOverlay(); updateSelectionUI(); renderPaintComposite();
+    }
+
+    function setPaintZoom(nextZoom) {
+      const oldZoom = paintZoom, newZoom = Math.max(0.25, Math.min(32, nextZoom));
+      if (newZoom === oldZoom) return;
+      const vw = paintViewport.clientWidth, vh = paintViewport.clientHeight;
+      const cx = (paintViewport.scrollLeft + vw / 2) / oldZoom, cy = (paintViewport.scrollTop + vh / 2) / oldZoom;
+      paintZoom = newZoom; applyPaintViewportSize();
+      paintViewport.scrollLeft = Math.max(0, cx * newZoom - vw / 2); paintViewport.scrollTop = Math.max(0, cy * newZoom - vh / 2);
+    }
+
+    function renderPaintComposite() {
+      paintDisplayCtx.clearRect(0, 0, paintW, paintH);
+      paintDisplayCtx.imageSmoothingEnabled = false;
+      for (const l of paintLayers) {
+        if (!l.visible) continue;
+        paintDisplayCtx.save(); paintDisplayCtx.globalAlpha = l.opacity; paintDisplayCtx.drawImage(l.canvas, 0, 0);
+        if (floatingSel && floatingSel.layerId === l.id) {
+          paintDisplayCtx.imageSmoothingEnabled = false;
+          paintDisplayCtx.drawImage(floatingSel.canvas, Math.round(floatingSel.x), Math.round(floatingSel.y), Math.max(1, Math.round(floatingSel.w)), Math.max(1, Math.round(floatingSel.h)));
+        }
+        paintDisplayCtx.restore();
+      }
+      if (wandSel && wandSel.mask) {
+        const imgData = paintDisplayCtx.getImageData(0, 0, paintW, paintH), d = imgData.data, m = wandSel.mask;
+        for (let p = 0; p < m.length; p++) if (m[p]) {
+          const i = p * 4; d[i] = Math.round(d[i] * 0.5 + 77 * 0.5); d[i + 1] = Math.round(d[i + 1] * 0.5 + 166 * 0.5);
+          d[i + 2] = Math.round(d[i + 2] * 0.5 + 255 * 0.5); d[i + 3] = Math.max(d[i + 3], 140);
+        }
+        paintDisplayCtx.putImageData(imgData, 0, 0);
+      }
+      paintDisplayCtx.save();
+      if (isPainting && paintTool === "pencil" && paintBrushOpacity < 1) paintDisplayCtx.globalAlpha = paintBrushOpacity;
+      paintDisplayCtx.drawImage(paintPreviewCanvas, 0, 0);
+      paintDisplayCtx.restore();
+    }
+
+    function renderLayersList() {
+      paintLayersList.innerHTML = "";
+      [...paintLayers].reverse().forEach((layer) => {
+        const row = document.createElement("div"); row.className = "layer-row" + (layer.id === activeLayerId ? " active" : "");
+        const eye = document.createElement("button"); eye.textContent = layer.visible ? "👁" : "—";
+        eye.addEventListener("click", (e) => { e.stopPropagation(); layer.visible = !layer.visible; renderLayersList(); renderPaintComposite(); });
+        const name = document.createElement("span"); name.className = "layer-name"; name.textContent = layer.name;
+        row.addEventListener("click", () => {
+          commitFloatingSelection(true); cancelRecolorPreview(); activeLayerId = layer.id;
+          layerOpacityInput.value = Math.round(layer.opacity * 100); layerOpacityLabel.textContent = Math.round(layer.opacity * 100) + "%";
+          renderLayersList();
+        });
+        row.appendChild(eye); row.appendChild(name); paintLayersList.appendChild(row);
+      });
+      const act = getActiveLayer();
+      if (act) { layerOpacityInput.value = Math.round(act.opacity * 100); layerOpacityLabel.textContent = Math.round(act.opacity * 100) + "%"; }
+    }
+
+    function pushPaintHistory() {
+      let floatSnap = null;
+      if (floatingSel) {
+        floatSnap = {
+          x: floatingSel.x, y: floatingSel.y, w: floatingSel.w, h: floatingSel.h, origW: floatingSel.origW, origH: floatingSel.origH, layerId: floatingSel.layerId,
+          imgData: floatingSel.canvas.getContext("2d").getImageData(0, 0, floatingSel.canvas.width, floatingSel.canvas.height)
+        };
+      }
+      const snap = {
+        w: paintW, h: paintH, activeLayerId, floatSnap,
+        layers: paintLayers.map((l) => ({ id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, imgData: l.canvas.getContext("2d").getImageData(0, 0, paintW, paintH) }))
+      };
+      paintHistory = paintHistory.slice(0, paintHistoryIdx + 1); paintHistory.push(snap);
+      if (paintHistory.length > 25) paintHistory.shift();
+      paintHistoryIdx = paintHistory.length - 1;
+    }
+
+    function restorePaintSnapshot(snap) {
+      cancelRecolorPreview(); paintW = snap.w; paintH = snap.h; paintWidthInput.value = paintW; paintHeightInput.value = paintH; activeLayerId = snap.activeLayerId;
+      paintLayers = snap.layers.map((s) => { const l = createOffscreenLayer(s.name, paintW, paintH); l.id = s.id; l.visible = s.visible; l.opacity = s.opacity; l.canvas.getContext("2d").putImageData(s.imgData, 0, 0); return l; });
+      if (snap.floatSnap) {
+        const fc = document.createElement("canvas"); fc.width = snap.floatSnap.imgData.width; fc.height = snap.floatSnap.imgData.height;
+        fc.getContext("2d").putImageData(snap.floatSnap.imgData, 0, 0);
+        floatingSel = { canvas: fc, x: snap.floatSnap.x, y: snap.floatSnap.y, w: snap.floatSnap.w, h: snap.floatSnap.h, origW: snap.floatSnap.origW, origH: snap.floatSnap.origH, layerId: snap.floatSnap.layerId };
+      } else floatingSel = null;
+      rectSel = null; wandSel = null; paintPreviewCtx.clearRect(0, 0, paintW, paintH); applyPaintViewportSize(); renderLayersList();
+    }
+    function paintUndo() { if (paintHistoryIdx > 0) { paintHistoryIdx--; restorePaintSnapshot(paintHistory[paintHistoryIdx]); } }
+    function paintRedo() { if (paintHistoryIdx < paintHistory.length - 1) { paintHistoryIdx++; restorePaintSnapshot(paintHistory[paintHistoryIdx]); } }
+
+    function hexToRgba(hex, alpha = 1) { const h = hex.replace("#", ""); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), Math.round(255 * alpha)]; }
+    function rgbaToHex(r, g, b) { return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join(""); }
+    function getPaintCoords(e) {
+      const r = paintDisplayCanvas.getBoundingClientRect();
+      return { x: Math.max(0, Math.min(paintW - 1, Math.floor(((e.clientX - r.left) / r.width) * paintW))), y: Math.max(0, Math.min(paintH - 1, Math.floor(((e.clientY - r.top) / r.height) * paintH))) };
+    }
+    function stampBrush(ctx, x, y, size, color, isEraser) { const h = Math.floor(size / 2); if (isEraser) ctx.clearRect(x - h, y - h, size, size); else { ctx.fillStyle = color; ctx.fillRect(x - h, y - h, size, size); } }
+    function drawBresenham(ctx, x0, y0, x1, y1, size, color, isEraser) {
+      let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx - dy;
+      while (true) {
+        stampBrush(ctx, x0, y0, size, color, isEraser);
+        if (paintMirrorX.checked) stampBrush(ctx, paintW - 1 - x0, y0, size, color, isEraser);
+        if (x0 === x1 && y0 === y1) break;
+        const e2 = 2 * err; if (e2 > -dy) { err -= dy; x0 += sx; } if (e2 < dx) { err += dx; y0 += sy; }
+      }
+    }
+
+    function computeColorMask(ctx, startX, startY, tolerance, globalMode) {
+      const data = ctx.getImageData(0, 0, paintW, paintH).data, sIdx = (startY * paintW + startX) * 4;
+      const tr = data[sIdx], tg = data[sIdx + 1], tb = data[sIdx + 2], ta = data[sIdx + 3], maxRms = tolerance * 2.55, mask = new Uint8Array(paintW * paintH);
+      const matches = (i) => {
+        if (tolerance === 0) return data[i] === tr && data[i + 1] === tg && data[i + 2] === tb && data[i + 3] === ta;
+        const dr = data[i] - tr, dg = data[i + 1] - tg, db = data[i + 2] - tb, da = data[i + 3] - ta;
+        return Math.sqrt((dr * dr + dg * dg + db * db) / 3) <= maxRms && Math.abs(da) <= maxRms;
+      };
+      if (globalMode) { for (let p = 0; p < paintW * paintH; p++) if (matches(p * 4)) mask[p] = 1; return mask; }
+      const visited = new Uint8Array(paintW * paintH), stack = [startX, startY];
+      while (stack.length) {
+        const y = stack.pop(), x = stack.pop(), p = y * paintW + x;
+        if (visited[p]) continue; visited[p] = 1;
+        if (!matches(p * 4)) continue;
+        mask[p] = 1;
+        if (x > 0) stack.push(x - 1, y); if (x < paintW - 1) stack.push(x + 1, y);
+        if (y > 0) stack.push(x, y - 1); if (y < paintH - 1) stack.push(x, y + 1);
+      }
+      return mask;
+    }
+
+    function refreshLiveWandSelection() {
+      if (!wandSel || wandSel.seedX === null || wandSel.seedY === null) return;
+      const l = getActiveLayer(); if (!l) return;
+      wandSel.mask = computeColorMask(l.canvas.getContext("2d"), wandSel.seedX, wandSel.seedY, paintTolerance, paintGlobalMode.checked);
+      updateSelectionUI(); renderPaintComposite();
+    }
+
+    function floodFillColor(ctx, startX, startY, replRgba, tolerance, globalMode) {
+      const mask = computeColorMask(ctx, startX, startY, tolerance, globalMode), imgData = ctx.getImageData(0, 0, paintW, paintH), d = imgData.data, [rr, rg, rb, ra] = replRgba;
+      for (let p = 0; p < mask.length; p++) if (mask[p]) { const i = p * 4; d[i] = rr; d[i + 1] = rg; d[i + 2] = rb; d[i + 3] = ra; }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function buildMaskFromActiveSelection() {
+      const mask = new Uint8Array(paintW * paintH);
+      if (rectSel) {
+        for (let y = rectSel.y; y < Math.min(paintH, rectSel.y + rectSel.h); y++) for (let x = rectSel.x; x < Math.min(paintW, rectSel.x + rectSel.w); x++) mask[y * paintW + x] = 1;
+        return mask;
+      }
+      if (wandSel && wandSel.mask) return new Uint8Array(wandSel.mask);
+      return null;
+    }
+
+    function invertActiveSelection() {
+      commitFloatingSelection(true);
+      const mask = buildMaskFromActiveSelection() || new Uint8Array(paintW * paintH);
+      for (let p = 0; p < mask.length; p++) mask[p] = mask[p] ? 0 : 1;
+      rectSel = null; wandSel = { seedX: null, seedY: null, mask }; updateSelectionUI(); renderPaintComposite();
+    }
+
+    function copyPaintSelection() {
+      const layer = getActiveLayer(); if (!layer) return false;
+      if (floatingSel) {
+        const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(floatingSel.w)); c.height = Math.max(1, Math.round(floatingSel.h));
+        const cctx = c.getContext("2d"); cctx.imageSmoothingEnabled = false; cctx.drawImage(floatingSel.canvas, 0, 0, c.width, c.height);
+        paintClipboard = { canvas: c, w: c.width, h: c.height, x: Math.round(floatingSel.x), y: Math.round(floatingSel.y) };
+        paintPasteBtn.disabled = false; return true;
+      }
+      const lctx = layer.canvas.getContext("2d"); let sx = 0, sy = 0, sw = paintW, sh = paintH, mask = null;
+      if (rectSel && rectSel.w > 0 && rectSel.h > 0) { sx = rectSel.x; sy = rectSel.y; sw = rectSel.w; sh = rectSel.h; }
+      else if (wandSel && wandSel.mask) {
+        let minX = paintW, minY = paintH, maxX = -1, maxY = -1;
+        for (let y = 0; y < paintH; y++) for (let x = 0; x < paintW; x++) if (wandSel.mask[y * paintW + x]) {
+          if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+        }
+        if (maxX < minX || maxY < minY) return false;
+        sx = minX; sy = minY; sw = maxX - minX + 1; sh = maxY - minY + 1; mask = wandSel.mask;
+      }
+      const c = document.createElement("canvas"); c.width = sw; c.height = sh; const cctx = c.getContext("2d");
+      if (mask) {
+        const srcData = lctx.getImageData(sx, sy, sw, sh), dstData = cctx.createImageData(sw, sh);
+        for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (mask[(sy + y) * paintW + (sx + x)]) {
+          const i = (y * sw + x) * 4;
+          dstData.data[i] = srcData.data[i]; dstData.data[i + 1] = srcData.data[i + 1];
+          dstData.data[i + 2] = srcData.data[i + 2]; dstData.data[i + 3] = srcData.data[i + 3];
+        }
+        cctx.putImageData(dstData, 0, 0);
+      } else cctx.drawImage(layer.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+      paintClipboard = { canvas: c, w: sw, h: sh, x: sx, y: sy }; paintPasteBtn.disabled = false; return true;
+    }
+
+    function pastePaintClipboard() {
+      if (!paintClipboard) return;
+      const layer = getActiveLayer(); if (!layer) return;
+      commitFloatingSelection(true); rectSel = null; wandSel = null;
+      const c = document.createElement("canvas"); c.width = paintClipboard.w; c.height = paintClipboard.h;
+      c.getContext("2d").drawImage(paintClipboard.canvas, 0, 0);
+      const px = Math.max(0, Math.min(paintW - Math.min(paintW, paintClipboard.w), paintClipboard.x));
+      const py = Math.max(0, Math.min(paintH - Math.min(paintH, paintClipboard.h), paintClipboard.y));
+      floatingSel = { canvas: c, x: px, y: py, w: paintClipboard.w, h: paintClipboard.h, origW: paintClipboard.w, origH: paintClipboard.h, layerId: layer.id };
+      selectPaintTool("move", false); updateSelectionUI(); renderPaintComposite(); pushPaintHistory();
+    }
+
+    function deleteActiveSelection() {
+      if (floatingSel) { cancelRecolorPreview(); floatingSel = null; updateSelectionUI(); renderPaintComposite(); pushPaintHistory(); return; }
+      const layer = getActiveLayer(); if (!layer || (!rectSel && !wandSel)) return;
+      cancelRecolorPreview(); const ctx = layer.canvas.getContext("2d");
+      if (rectSel) ctx.clearRect(rectSel.x, rectSel.y, rectSel.w, rectSel.h);
+      else if (wandSel) {
+        const imgData = ctx.getImageData(0, 0, paintW, paintH), d = imgData.data, m = wandSel.mask;
+        for (let p = 0; p < m.length; p++) if (m[p]) { const i = p * 4; d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; d[i + 3] = 0; }
+        if (paintSoftEdge.checked) {
+          for (let y = 0; y < paintH; y++) for (let x = 0; x < paintW; x++) {
+            const p = y * paintW + x; if (m[p] || d[p * 4 + 3] === 0) continue;
+            if ((x > 0 && m[p - 1]) || (x < paintW - 1 && m[p + 1]) || (y > 0 && m[p - paintW]) || (y < paintH - 1 && m[p + paintW])) d[p * 4 + 3] = Math.round(d[p * 4 + 3] * 0.45);
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+      clearSelection(); pushPaintHistory();
+    }
+
+    function cropToActiveSelection() {
+      commitFloatingSelection(false);
+      let box = null;
+      if (rectSel && rectSel.w > 0 && rectSel.h > 0) box = { ...rectSel };
+      else if (wandSel) {
+        let minX = paintW, minY = paintH, maxX = -1, maxY = -1;
+        for (let y = 0; y < paintH; y++) for (let x = 0; x < paintW; x++) if (wandSel.mask[y * paintW + x]) {
+          if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+        }
+        if (maxX >= minX && maxY >= minY) box = { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+      }
+      if (!box || box.w < 1 || box.h < 1) return;
+      paintLayers.forEach((l) => {
+        const c = document.createElement("canvas"); c.width = box.w; c.height = box.h;
+        c.getContext("2d").drawImage(l.canvas, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h); l.canvas = c;
+      });
+      paintW = box.w; paintH = box.h; paintWidthInput.value = paintW; paintHeightInput.value = paintH;
+      clearSelection(); applyPaintViewportSize(); pushPaintHistory();
+    }
+
+    function drawShape(ctx, tool, x0, y0, x1, y1, size, color) {
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = size; ctx.lineCap = "round";
+      const once = (ax, ay, bx, by) => {
+        const l = Math.min(ax, bx), t = Math.min(ay, by), w = Math.abs(bx - ax), h = Math.abs(by - ay);
+        if (tool === "line") { ctx.beginPath(); ctx.moveTo(ax + 0.5, ay + 0.5); ctx.lineTo(bx + 0.5, by + 0.5); ctx.stroke(); }
+        else if (tool === "rect") ctx.strokeRect(l + 0.5, t + 0.5, w, h);
+        else if (tool === "rectFill") ctx.fillRect(l, t, w + 1, h + 1);
+        else if (tool === "ellipse" || tool === "ellipseFill") {
+          ctx.beginPath(); ctx.ellipse(l + w / 2, t + h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
+          if (tool === "ellipseFill") ctx.fill(); else ctx.stroke();
+        }
+      };
+      once(x0, y0, x1, y1); if (paintMirrorX.checked) once(paintW - 1 - x0, y0, paintW - 1 - x1, y1);
+    }
+
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b); let h = 0, s = 0, l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min; s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = (g - b) / d + (g < b ? 6 : 0); else if (max === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+        h /= 6;
+      }
+      return [h, s, l];
+    }
+    function hslToRgb(h, s, l) {
+      if (s === 0) { const v = Math.round(l * 255); return [v, v, v]; }
+      const hue2rgb = (p, q, t) => { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+      return [Math.round(hue2rgb(p, q, h + 1 / 3) * 255), Math.round(hue2rgb(p, q, h) * 255), Math.round(hue2rgb(p, q, h - 1 / 3) * 255)];
+    }
+
+    function applyLiveRecolor() {
+      const hShift = Number(recolorHueInput.value) / 360, sShift = Number(recolorSatInput.value) / 100, lShift = Number(recolorLightInput.value) / 100;
+      recolorHueVal.textContent = recolorHueInput.value + "°"; recolorSatVal.textContent = recolorSatInput.value + "%"; recolorLightVal.textContent = recolorLightInput.value + "%";
+      if (!recolorBackup) {
+        if (floatingSel) recolorBackup = { isFloating: true, layerId: floatingSel.layerId, mask: null, imgData: floatingSel.canvas.getContext("2d").getImageData(0, 0, floatingSel.canvas.width, floatingSel.canvas.height) };
+        else { const layer = getActiveLayer(); if (!layer) return; recolorBackup = { isFloating: false, layerId: layer.id, mask: buildMaskFromActiveSelection(), imgData: layer.canvas.getContext("2d").getImageData(0, 0, paintW, paintH) }; }
+      }
+      const src = recolorBackup.imgData.data, out = new ImageData(new Uint8ClampedArray(src), recolorBackup.imgData.width, recolorBackup.imgData.height), d = out.data, mask = recolorBackup.mask;
+      for (let p = 0; p < src.length / 4; p++) {
+        if (mask && !mask[p]) continue;
+        const i = p * 4; if (d[i + 3] === 0) continue;
+        let [h, s, l] = rgbToHsl(src[i], src[i + 1], src[i + 2]);
+        h = (h + hShift + 1) % 1; s = Math.max(0, Math.min(1, s + sShift)); l = Math.max(0, Math.min(1, l + lShift));
+        const [nr, ng, nb] = hslToRgb(h, s, l); d[i] = nr; d[i + 1] = ng; d[i + 2] = nb;
+      }
+      if (recolorBackup.isFloating && floatingSel) floatingSel.canvas.getContext("2d").putImageData(out, 0, 0);
+      else { const layer = paintLayers.find((x) => x.id === recolorBackup.layerId); if (layer) layer.canvas.getContext("2d").putImageData(out, 0, 0); }
+      renderPaintComposite();
+    }
+    recolorHueInput.addEventListener("input", applyLiveRecolor);
+    recolorSatInput.addEventListener("input", applyLiveRecolor);
+    recolorLightInput.addEventListener("input", applyLiveRecolor);
+    $("recolorApplyBtn").addEventListener("click", () => {
+      if (!recolorBackup) return;
+      recolorBackup = null; recolorHueInput.value = 0; recolorHueVal.textContent = "0°";
+      recolorSatInput.value = 0; recolorSatVal.textContent = "0%"; recolorLightInput.value = 0; recolorLightVal.textContent = "0%";
+      pushPaintHistory();
+    });
+    $("recolorResetBtn").addEventListener("click", cancelRecolorPreview);
+
+    function selectPaintTool(toolName, shouldCommit = true) {
+      if (shouldCommit && floatingSel && toolName !== "move" && toolName !== "hand") commitFloatingSelection(true);
+      paintTool = toolName;
+      document.querySelectorAll("#paintToolsGrid button").forEach((b) => b.classList.toggle("active", b.dataset.tool === toolName));
+      if (toolName === "move" && (rectSel || wandSel) && !floatingSel) liftToFloatingSelection(false);
+      updatePaintCursor();
+    }
+
+    paintMoveResizeHandle.addEventListener("pointerdown", (e) => {
+      if (!floatingSel) return;
+      e.preventDefault(); e.stopPropagation(); isResizingMove = true;
+      resizeStart = { cx: e.clientX, cy: e.clientY, w: floatingSel.w, h: floatingSel.h, aspect: floatingSel.w / Math.max(1, floatingSel.h) };
+    });
+
+    paintDisplayCanvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (e.button === 1 || paintTool === "hand" || spaceHeld) {
+        isPanning = true; panStart = { x: e.clientX, y: e.clientY, sl: paintViewport.scrollLeft, st: paintViewport.scrollTop };
+        updatePaintCursor(); return;
+      }
+      const layer = getActiveLayer(); if (!layer) return;
+      const ctx = layer.canvas.getContext("2d"), pt = getPaintCoords(e), col = e.button === 2 ? paintSecondaryColor.value : paintPrimaryColor.value;
+      if (paintTool === "move") {
+        if (!floatingSel && !liftToFloatingSelection(true)) return;
+        isMovingSel = true; moveStart = { cx: e.clientX, cy: e.clientY, fx: floatingSel.x, fy: floatingSel.y }; return;
+      }
+      if (floatingSel) commitFloatingSelection(true);
+      cancelRecolorPreview();
+
+      if (paintTool === "picker") { const px = paintDisplayCtx.getImageData(pt.x, pt.y, 1, 1).data; if (px[3] > 0) paintPrimaryColor.value = rgbaToHex(px[0], px[1], px[2]); return; }
+      if (paintTool === "wand") { rectSel = null; wandSel = { seedX: pt.x, seedY: pt.y, mask: computeColorMask(ctx, pt.x, pt.y, paintTolerance, paintGlobalMode.checked) }; updateSelectionUI(); renderPaintComposite(); return; }
+      if (paintTool === "bucket") { clearSelection(); floodFillColor(ctx, pt.x, pt.y, hexToRgba(col, paintBrushOpacity), paintTolerance, paintGlobalMode.checked); renderPaintComposite(); pushPaintHistory(); return; }
+
+      isPainting = true; lastPt = pt; shapeStart = pt;
+      if (paintTool === "rectSelect") { wandSel = null; paintPreviewCtx.clearRect(0, 0, paintW, paintH); rectSel = { x: pt.x, y: pt.y, w: 1, h: 1 }; updateSelectionUI(); renderPaintComposite(); return; }
+      if (paintTool === "lasso") { rectSel = null; wandSel = null; lassoPts = [pt]; paintPreviewCtx.clearRect(0, 0, paintW, paintH); updateSelectionUI(); renderPaintComposite(); return; }
+      if (paintTool === "pencil") {
+        const targetCtx = paintBrushOpacity < 1 ? paintPreviewCtx : ctx;
+        if (paintBrushOpacity < 1) paintPreviewCtx.clearRect(0, 0, paintW, paintH);
+        drawBresenham(targetCtx, pt.x, pt.y, pt.x, pt.y, paintSize, col, false); renderPaintComposite(); return;
+      }
+      if (paintTool === "eraser") { drawBresenham(ctx, pt.x, pt.y, pt.x, pt.y, paintSize, col, true); renderPaintComposite(); }
+    });
+
+    paintDisplayCanvas.addEventListener("pointermove", (e) => { const pt = getPaintCoords(e); paintStatusCursor.textContent = `Cursor: ${pt.x}, ${pt.y}`; });
+    window.addEventListener("pointermove", (e) => {
+      if (isPanning && panStart) { paintViewport.scrollLeft = panStart.sl - (e.clientX - panStart.x); paintViewport.scrollTop = panStart.st - (e.clientY - panStart.y); return; }
+      if (isResizingMove && floatingSel && resizeStart) {
+        const dx = (e.clientX - resizeStart.cx) / paintZoom, dy = (e.clientY - resizeStart.cy) / paintZoom;
+        let nw = Math.max(1, Math.round(resizeStart.w + dx)), nh = Math.max(1, Math.round(resizeStart.h + dy));
+        if (e.shiftKey) nh = Math.max(1, Math.round(nw / resizeStart.aspect));
+        floatingSel.w = nw; floatingSel.h = nh; updateSelectionUI(); renderPaintComposite(); return;
+      }
+      if (isMovingSel && floatingSel && moveStart) {
+        floatingSel.x = Math.round(moveStart.fx + (e.clientX - moveStart.cx) / paintZoom);
+        floatingSel.y = Math.round(moveStart.fy + (e.clientY - moveStart.cy) / paintZoom);
+        updateSelectionUI(); renderPaintComposite(); return;
+      }
+      if (!isPainting) return;
+      const layer = getActiveLayer(); if (!layer) return;
+      const ctx = layer.canvas.getContext("2d"), pt = getPaintCoords(e), col = paintPrimaryColor.value;
+      if (paintTool === "rectSelect") { rectSel = { x: Math.min(shapeStart.x, pt.x), y: Math.min(shapeStart.y, pt.y), w: Math.abs(pt.x - shapeStart.x) + 1, h: Math.abs(pt.y - shapeStart.y) + 1 }; updateSelectionUI(); return; }
+      if (paintTool === "lasso") {
+        if (pt.x !== lastPt.x || pt.y !== lastPt.y) lassoPts.push(pt);
+        lastPt = pt; paintPreviewCtx.clearRect(0, 0, paintW, paintH);
+        if (lassoPts.length > 1) {
+          paintPreviewCtx.save(); paintPreviewCtx.strokeStyle = "#4da6ff"; paintPreviewCtx.fillStyle = "rgba(77, 166, 255, 0.25)"; paintPreviewCtx.lineWidth = 1;
+          paintPreviewCtx.beginPath(); paintPreviewCtx.moveTo(lassoPts[0].x + 0.5, lassoPts[0].y + 0.5);
+          for (let i = 1; i < lassoPts.length; i++) paintPreviewCtx.lineTo(lassoPts[i].x + 0.5, lassoPts[i].y + 0.5);
+          paintPreviewCtx.closePath(); paintPreviewCtx.fill(); paintPreviewCtx.stroke(); paintPreviewCtx.restore();
+        }
+        renderPaintComposite(); return;
+      }
+      if (paintTool === "pencil") { drawBresenham(paintBrushOpacity < 1 ? paintPreviewCtx : ctx, lastPt.x, lastPt.y, pt.x, pt.y, paintSize, col, false); lastPt = pt; renderPaintComposite(); return; }
+      if (paintTool === "eraser") { drawBresenham(ctx, lastPt.x, lastPt.y, pt.x, pt.y, paintSize, col, true); lastPt = pt; renderPaintComposite(); return; }
+      paintPreviewCtx.clearRect(0, 0, paintW, paintH); paintPreviewCtx.save(); paintPreviewCtx.globalAlpha = paintBrushOpacity;
+      drawShape(paintPreviewCtx, paintTool, shapeStart.x, shapeStart.y, pt.x, pt.y, paintSize, col); paintPreviewCtx.restore(); renderPaintComposite();
+    });
+
+    function finishPaintPointer(e) {
+      if (isPanning) { isPanning = false; panStart = null; updatePaintCursor(); return; }
+      if (isResizingMove) { isResizingMove = false; resizeStart = null; pushPaintHistory(); return; }
+      if (isMovingSel) { isMovingSel = false; moveStart = null; pushPaintHistory(); return; }
+      if (!isPainting) return;
+      isPainting = false;
+      if (paintTool === "rectSelect") return;
+      if (paintTool === "lasso") {
+        paintPreviewCtx.clearRect(0, 0, paintW, paintH);
+        if (lassoPts.length >= 3) {
+          const mc = document.createElement("canvas"); mc.width = paintW; mc.height = paintH; const mctx = mc.getContext("2d");
+          mctx.fillStyle = "#ffffff"; mctx.beginPath(); mctx.moveTo(lassoPts[0].x + 0.5, lassoPts[0].y + 0.5);
+          for (let i = 1; i < lassoPts.length; i++) mctx.lineTo(lassoPts[i].x + 0.5, lassoPts[i].y + 0.5);
+          mctx.closePath(); mctx.fill();
+          const d = mctx.getImageData(0, 0, paintW, paintH).data, mask = new Uint8Array(paintW * paintH); let any = false;
+          for (let p = 0; p < mask.length; p++) if (d[p * 4 + 3] > 60) { mask[p] = 1; any = true; }
+          if (any) wandSel = { seedX: null, seedY: null, mask };
+        }
+        lassoPts = []; updateSelectionUI(); renderPaintComposite(); return;
+      }
+      const layer = getActiveLayer(); if (!layer) return;
+      const ctx = layer.canvas.getContext("2d");
+      if (paintTool === "pencil") {
+        if (paintBrushOpacity < 1) {
+          ctx.save(); ctx.globalAlpha = paintBrushOpacity; ctx.drawImage(paintPreviewCanvas, 0, 0); ctx.restore();
+          paintPreviewCtx.clearRect(0, 0, paintW, paintH); renderPaintComposite();
+        }
+        pushPaintHistory(); return;
+      }
+      if (paintTool === "eraser") { pushPaintHistory(); return; }
+      if (shapeStart && e) {
+        const pt = getPaintCoords(e); paintPreviewCtx.clearRect(0, 0, paintW, paintH);
+        ctx.save(); ctx.globalAlpha = paintBrushOpacity; drawShape(ctx, paintTool, shapeStart.x, shapeStart.y, pt.x, pt.y, paintSize, paintPrimaryColor.value); ctx.restore();
+        renderPaintComposite();
+      }
+      pushPaintHistory();
+    }
+    window.addEventListener("pointerup", finishPaintPointer);
+    window.addEventListener("pointercancel", finishPaintPointer);
+    paintDisplayCanvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    $("paintToolsGrid").addEventListener("click", (e) => { const btn = e.target.closest("button[data-tool]"); if (btn) selectPaintTool(btn.dataset.tool, true); });
+    paintSizeInput.addEventListener("input", () => { paintSize = Number(paintSizeInput.value); paintSizeLabel.textContent = paintSize + "px"; });
+    paintBrushOpacityInput.addEventListener("input", () => { paintBrushOpacity = Number(paintBrushOpacityInput.value) / 100; paintBrushOpacityLabel.textContent = paintBrushOpacityInput.value + "%"; });
+    paintTolInput.addEventListener("input", () => { paintTolerance = Number(paintTolInput.value); paintTolLabel.textContent = paintTolerance; refreshLiveWandSelection(); });
+    paintGlobalMode.addEventListener("change", refreshLiveWandSelection);
+    paintGridToggle.addEventListener("change", updateGridOverlay);
+
+    paintCopyBtn.addEventListener("click", copyPaintSelection);
+    paintPasteBtn.addEventListener("click", pastePaintClipboard);
+    paintInvSelBtn.addEventListener("click", invertActiveSelection);
+    paintDelSelBtn.addEventListener("click", deleteActiveSelection);
+    paintCropSelBtn.addEventListener("click", cropToActiveSelection);
+    paintDeselectBtn.addEventListener("click", () => { if (floatingSel) commitFloatingSelection(true); else clearSelection(); });
+    $("paintSwapColorsBtn").addEventListener("click", () => { const t = paintPrimaryColor.value; paintPrimaryColor.value = paintSecondaryColor.value; paintSecondaryColor.value = t; });
+    $("paintUndoBtn").addEventListener("click", paintUndo);
+    $("paintRedoBtn").addEventListener("click", paintRedo);
+
+    $("paintFlipHBtn").addEventListener("click", () => {
+      if (floatingSel) {
+        const tmp = document.createElement("canvas"); tmp.width = floatingSel.canvas.width; tmp.height = floatingSel.canvas.height;
+        const tctx = tmp.getContext("2d"); tctx.translate(tmp.width, 0); tctx.scale(-1, 1); tctx.drawImage(floatingSel.canvas, 0, 0);
+        floatingSel.canvas = tmp; renderPaintComposite(); pushPaintHistory(); return;
+      }
+      const l = getActiveLayer(); if (!l) return; cancelRecolorPreview();
+      const tmp = document.createElement("canvas"); tmp.width = paintW; tmp.height = paintH;
+      const tctx = tmp.getContext("2d"); tctx.translate(paintW, 0); tctx.scale(-1, 1); tctx.drawImage(l.canvas, 0, 0);
+      const lctx = l.canvas.getContext("2d"); lctx.clearRect(0, 0, paintW, paintH); lctx.drawImage(tmp, 0, 0);
+      clearSelection(); pushPaintHistory();
+    });
+    $("paintFlipVBtn").addEventListener("click", () => {
+      if (floatingSel) {
+        const tmp = document.createElement("canvas"); tmp.width = floatingSel.canvas.width; tmp.height = floatingSel.canvas.height;
+        const tctx = tmp.getContext("2d"); tctx.translate(0, tmp.height); tctx.scale(1, -1); tctx.drawImage(floatingSel.canvas, 0, 0);
+        floatingSel.canvas = tmp; renderPaintComposite(); pushPaintHistory(); return;
+      }
+      const l = getActiveLayer(); if (!l) return; cancelRecolorPreview();
+      const tmp = document.createElement("canvas"); tmp.width = paintW; tmp.height = paintH;
+      const tctx = tmp.getContext("2d"); tctx.translate(0, paintH); tctx.scale(1, -1); tctx.drawImage(l.canvas, 0, 0);
+      const lctx = l.canvas.getContext("2d"); lctx.clearRect(0, 0, paintW, paintH); lctx.drawImage(tmp, 0, 0);
+      clearSelection(); pushPaintHistory();
+    });
+    $("paintClearLayerBtn").addEventListener("click", () => {
+      commitFloatingSelection(false); cancelRecolorPreview();
+      const l = getActiveLayer(); if (l) { l.canvas.getContext("2d").clearRect(0, 0, paintW, paintH); clearSelection(); pushPaintHistory(); }
+    });
+
+    $("paintResizeBtn").addEventListener("click", () => {
+      commitFloatingSelection(false); cancelRecolorPreview();
+      const nw = Math.max(1, Math.min(1200, Number(paintWidthInput.value) || 180)), nh = Math.max(1, Math.min(1200, Number(paintHeightInput.value) || 260));
+      const ox = Math.floor((nw - paintW) / 2), oy = Math.floor((nh - paintH) / 2);
+      paintLayers.forEach((l) => { const c = document.createElement("canvas"); c.width = nw; c.height = nh; c.getContext("2d").drawImage(l.canvas, ox, oy); l.canvas = c; });
+      paintW = nw; paintH = nh; clearSelection(); applyPaintViewportSize(); pushPaintHistory();
+    });
+    $("paintScaleBtn").addEventListener("click", () => {
+      commitFloatingSelection(false); cancelRecolorPreview();
+      const nw = Math.max(1, Math.min(1200, Number(paintWidthInput.value) || 180)), nh = Math.max(1, Math.min(1200, Number(paintHeightInput.value) || 260));
+      paintLayers.forEach((l) => { const c = document.createElement("canvas"); c.width = nw; c.height = nh; const cctx = c.getContext("2d"); cctx.imageSmoothingEnabled = false; cctx.drawImage(l.canvas, 0, 0, paintW, paintH, 0, 0, nw, nh); l.canvas = c; });
+      paintW = nw; paintH = nh; clearSelection(); applyPaintViewportSize(); pushPaintHistory();
+    });
+
+    $("paintZoomOutBtn").addEventListener("click", () => setPaintZoom([...PAINT_ZOOM_STEPS].reverse().find((z) => z < paintZoom - 0.01) ?? PAINT_ZOOM_STEPS[0]));
+    $("paintZoomInBtn").addEventListener("click", () => setPaintZoom(PAINT_ZOOM_STEPS.find((z) => z > paintZoom + 0.01) ?? PAINT_ZOOM_STEPS[PAINT_ZOOM_STEPS.length - 1]));
+    paintZoomResetBtn.addEventListener("click", () => setPaintZoom(1));
+    paintViewport.addEventListener("wheel", (e) => {
+      if (!e.ctrlKey) return; e.preventDefault();
+      if (e.deltaY < 0) setPaintZoom(PAINT_ZOOM_STEPS.find((z) => z > paintZoom + 0.01) ?? PAINT_ZOOM_STEPS[PAINT_ZOOM_STEPS.length - 1]);
+      else setPaintZoom([...PAINT_ZOOM_STEPS].reverse().find((z) => z < paintZoom - 0.01) ?? PAINT_ZOOM_STEPS[0]);
+    }, { passive: false });
+
+    $("layerAddBtn").addEventListener("click", () => { commitFloatingSelection(false); paintLayerCounter++; const l = createOffscreenLayer(`Layer ${paintLayerCounter}`); paintLayers.push(l); activeLayerId = l.id; renderLayersList(); pushPaintHistory(); });
+    $("layerDupBtn").addEventListener("click", () => {
+      commitFloatingSelection(false); const act = getActiveLayer(); if (!act) return;
+      paintLayerCounter++; const copy = createOffscreenLayer(`${act.name} Copy`); copy.opacity = act.opacity; copy.visible = act.visible;
+      copy.canvas.getContext("2d").drawImage(act.canvas, 0, 0);
+      paintLayers.splice(paintLayers.findIndex((l) => l.id === act.id) + 1, 0, copy);
+      activeLayerId = copy.id; renderLayersList(); renderPaintComposite(); pushPaintHistory();
+    });
+    $("layerUpBtn").addEventListener("click", () => {
+      commitFloatingSelection(false); const idx = paintLayers.findIndex((l) => l.id === activeLayerId);
+      if (idx === -1 || idx >= paintLayers.length - 1) return;
+      [paintLayers[idx], paintLayers[idx + 1]] = [paintLayers[idx + 1], paintLayers[idx]];
+      renderLayersList(); renderPaintComposite(); pushPaintHistory();
+    });
+    $("layerDownBtn").addEventListener("click", () => {
+      commitFloatingSelection(false); const idx = paintLayers.findIndex((l) => l.id === activeLayerId);
+      if (idx <= 0) return;
+      [paintLayers[idx - 1], paintLayers[idx]] = [paintLayers[idx], paintLayers[idx - 1]];
+      renderLayersList(); renderPaintComposite(); pushPaintHistory();
+    });
+    $("layerDelBtn").addEventListener("click", () => {
+      if (paintLayers.length <= 1) return; commitFloatingSelection(false);
+      paintLayers = paintLayers.filter((l) => l.id !== activeLayerId); activeLayerId = paintLayers[paintLayers.length - 1].id;
+      renderLayersList(); renderPaintComposite(); pushPaintHistory();
+    });
+    $("layerMergeBtn").addEventListener("click", () => {
+      commitFloatingSelection(false); const idx = paintLayers.findIndex((l) => l.id === activeLayerId); if (idx <= 0) return;
+      const top = paintLayers[idx], below = paintLayers[idx - 1], bctx = below.canvas.getContext("2d");
+      bctx.save(); bctx.globalAlpha = top.opacity; bctx.drawImage(top.canvas, 0, 0); bctx.restore();
+      paintLayers.splice(idx, 1); activeLayerId = below.id; renderLayersList(); renderPaintComposite(); pushPaintHistory();
+    });
+    layerOpacityInput.addEventListener("input", () => { const l = getActiveLayer(); if (!l) return; l.opacity = Number(layerOpacityInput.value) / 100; layerOpacityLabel.textContent = layerOpacityInput.value + "%"; renderPaintComposite(); });
+
+    $("paintImportImgBtn").addEventListener("click", () => paintImportFileInput.click());
+    paintImportFileInput.addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) await openSrcInPaintStudio(await fileToDataURL(f), false); paintImportFileInput.value = ""; });
+
+    async function openSrcInPaintStudio(src, switchNow = true) {
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+      paintW = Math.max(1, Math.min(1200, img.naturalWidth)); paintH = Math.max(1, Math.min(1200, img.naturalHeight));
+      paintWidthInput.value = paintW; paintHeightInput.value = paintH; paintLayerCounter = 1;
+      const base = createOffscreenLayer("Edited Part", paintW, paintH);
+      base.canvas.getContext("2d").drawImage(img, 0, 0);
+      paintLayers = [base]; activeLayerId = base.id;
+      floatingSel = null; rectSel = null; wandSel = null; recolorBackup = null;
+      paintZoom = paintW < 220 ? 4 : 1;
+      applyPaintViewportSize(); renderLayersList(); paintHistory = []; paintHistoryIdx = -1; pushPaintHistory();
+      if (switchNow) switchMode("paint");
+    }
+
+    function exportPaintFlattened(trimEmpty) {
+      commitFloatingSelection(false);
+      const flat = document.createElement("canvas"); flat.width = paintW; flat.height = paintH; const fctx = flat.getContext("2d");
+      for (const l of paintLayers) { if (!l.visible) continue; fctx.save(); fctx.globalAlpha = l.opacity; fctx.drawImage(l.canvas, 0, 0); fctx.restore(); }
+      if (!trimEmpty) return flat;
+      const data = fctx.getImageData(0, 0, paintW, paintH).data; let minX = paintW, minY = paintH, maxX = -1, maxY = -1;
+      for (let y = 0; y < paintH; y++) for (let x = 0; x < paintW; x++) if (data[(y * paintW + x) * 4 + 3] > 0) {
+        if (x < minX) minX = x; if (y < minY) minY = y; if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+      }
+      if (maxX < minX || maxY < minY) return flat;
+      const tw = maxX - minX + 1, th = maxY - minY + 1, trimmed = document.createElement("canvas"); trimmed.width = tw; trimmed.height = th;
+      trimmed.getContext("2d").drawImage(flat, minX, minY, tw, th, 0, 0, tw, th); return trimmed;
+    }
+
+    $("paintSendToTrayBtn").addEventListener("click", () => {
+      const out = exportPaintFlattened(paintAutoTrim.checked);
+      const cat = paintTargetCategory.value || tabOrder.find((id) => id !== "favourites") || tabOrder[0] || "stuff";
+      const chosenSub = paintTargetSubtab.value || ALL_SUBTAB;
+      const entry = { id: uid(), category: cat, name: "Painted Part", src: out.toDataURL("image/png"), width: out.width, height: out.height, order: nextAppendOrder() };
+      if (chosenSub !== ALL_SUBTAB) entry.subtab = chosenSub;
+      wardrobeItems.push(entry); dbPutItem(entry); activeCategory = cat; activeSubtabs[cat] = chosenSub;
+      renderTabs(); renderSubtabsBar(); renderTray(false); switchMode("doll");
+    });
+    $("paintSavePngBtn").addEventListener("click", async () => { await triggerPngSave(exportPaintFlattened(paintAutoTrim.checked).toDataURL("image/png"), "painted-part.png"); });
+
+    window.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+      if (!paintView.classList.contains("hidden")) {
+        if (e.code === "Space") { e.preventDefault(); if (!spaceHeld) { spaceHeld = true; updatePaintCursor(); } return; }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); paintUndo(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); paintRedo(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { e.preventDefault(); copyPaintSelection(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "x") {
+          if (e.shiftKey) { e.preventDefault(); cropToActiveSelection(); }
+          else { e.preventDefault(); if (copyPaintSelection()) deleteActiveSelection(); }
+        }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") { e.preventDefault(); pastePaintClipboard(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i") { e.preventDefault(); invertActiveSelection(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); commitFloatingSelection(true); wandSel = null; rectSel = { x: 0, y: 0, w: paintW, h: paintH }; updateSelectionUI(); renderPaintComposite(); }
+        else if (floatingSel && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+          e.preventDefault(); const step = e.shiftKey ? 10 : 1;
+          if (e.key === "ArrowLeft") floatingSel.x -= step; if (e.key === "ArrowRight") floatingSel.x += step;
+          if (e.key === "ArrowUp") floatingSel.y -= step; if (e.key === "ArrowDown") floatingSel.y += step;
+          updateSelectionUI(); renderPaintComposite(); pushPaintHistory();
+        }
+        else if (e.key === "Delete" || e.key === "Backspace") { if (rectSel || wandSel || floatingSel) { e.preventDefault(); deleteActiveSelection(); } }
+        else if (e.key === "Escape") { if (floatingSel) commitFloatingSelection(true); else clearSelection(); }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); dollUndo(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); dollRedo(); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        e.preventDefault(); selectedUids = new Set(placedItems.map((i) => i.uid));
+        selectedUid = placedItems.length ? placedItems[placedItems.length - 1].uid : null; updateSelectedVisuals(); return;
+      }
+      if (e.key === "Escape") {
+        hideContextMenu();
+        if (selectedUids.size) { clearSelectionState(); updateSelectedVisuals(); }
+        if (selectedTrayIds.size) clearTraySelection();
+        return;
+      }
+      if (!selectedUids.size) return;
+      const targets = getSelectedItems(); if (!targets.length) return;
+      const step = e.shiftKey ? 10 : 1;
+      if (e.key === "ArrowLeft")  { e.preventDefault(); targets.forEach((it) => { it.x -= step; }); renderCanvas(); pushDollHistory(); }
+      if (e.key === "ArrowRight") { e.preventDefault(); targets.forEach((it) => { it.x += step; }); renderCanvas(); pushDollHistory(); }
+      if (e.key === "ArrowUp")    { e.preventDefault(); targets.forEach((it) => { it.y -= step; }); renderCanvas(); pushDollHistory(); }
+      if (e.key === "ArrowDown")  { e.preventDefault(); targets.forEach((it) => { it.y += step; }); renderCanvas(); pushDollHistory(); }
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault(); const selSet = new Set(targets.map((t) => t.uid));
+        placedItems = placedItems.filter((i) => !selSet.has(i.uid)); clearSelectionState(); renderCanvas(); pushDollHistory();
+      }
+    });
+    window.addEventListener("keyup", (e) => { if (e.code === "Space" && spaceHeld) { spaceHeld = false; updatePaintCursor(); } });
+
+    function initPaintStudio() {
+      const swatchesEl = $("paintSwatches");
+      PAINT_SWATCHES.forEach((hex) => {
+        const sq = document.createElement("div"); sq.className = "paint-swatch"; sq.style.backgroundColor = hex;
+        sq.addEventListener("click", () => { paintPrimaryColor.value = hex; });
+        sq.addEventListener("contextmenu", (e) => { e.preventDefault(); paintSecondaryColor.value = hex; });
+        swatchesEl.appendChild(sq);
+      });
+      refreshPaintCategoryAndSubtabs("tops");
+      const base = createOffscreenLayer("Layer 1", paintW, paintH);
+      paintLayers = [base]; activeLayerId = base.id;
+      applyPaintViewportSize(); renderLayersList(); pushPaintHistory();
+    }
+
+    window.addEventListener("pywebviewready", async () => {
+      try {
+        wardrobeItems = await window.pywebview.api.load_wardrobe();
+        ensureInitialOrders(wardrobeItems); syncTabsFromItems(); syncSubtabsFromItems();
+        await refreshSavedWardrobesList(); renderTabs(); renderSubtabsBar(); renderTray(true);
+        refreshPaintCategoryAndSubtabs();
+      } catch (err) { console.error("Failed loading Python wardrobe:", err); }
+    });
+
+    (async function init() {
+      loadSettings(); initPaintStudio(); renderTabs(); renderSubtabsBar(); renderWardrobesBar(); renderTray(true); renderCanvas(); pushDollHistory();
+      try {
+        db = await openDB();
+        wardrobeItems = hasPyApi() ? await window.pywebview.api.load_wardrobe() : await dbLoadAll();
+        ensureInitialOrders(wardrobeItems); syncTabsFromItems(); syncSubtabsFromItems();
+        renderTabs(); renderSubtabsBar(); await refreshSavedWardrobesList(); renderTray(true);
+        refreshPaintCategoryAndSubtabs();
+      } catch (err) { console.error("Init storage error:", err); }
+    })();
+  </script>
+</body>
+</html>
